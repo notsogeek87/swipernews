@@ -43,6 +43,10 @@ Sur Android, le mode IA du fil résume aussi les vidéos YouTube à partir de le
   du flux entre-temps (un RSS ne garde
   que ses N derniers items), la reprise se rabat sur le repère temporel puis sur
   l'index, au lieu de retomber en tête du fil
+- **Onglets du fil** : dans **Réglages → Affichage**, cochez les onglets
+  Articles, Tout et Vidéos à afficher. Le balayage horizontal passe d'un
+  onglet visible à l'autre. Si vous décochez les trois, la barre disparaît
+  et le fil affiche Tout. Ce choix est inclus dans la sauvegarde des réglages.
 - **Articles en mémoire** : un bouton de la barre du haut liste toutes les cartes
   que le fil garde sous la main, dans l'ordre, avec un repère sur celle qu'on
   lit — pour revenir sur un article dépassé d'un swipe de trop, sans remonter à

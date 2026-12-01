@@ -63,7 +63,7 @@
       "setgrp.mute.t": "🚫 Mots masqués",
       "setgrp.mute.d": "Ne plus voir certains sujets",
       "setgrp.display.t": "🎨 Affichage",
-      "setgrp.display.d": "Langue, couleurs, cartes, vidéos, pauses",
+      "setgrp.display.d": "Langue, couleurs, onglets, cartes, vidéos, pauses",
       "setgrp.reading.t": "📖 Lecture et écoute",
       "setgrp.reading.d": "Ouverture des articles, voix, notifications",
       "setgrp.backup.t": "💾 Sauvegarde",
@@ -77,6 +77,9 @@
       "nature.articles": "📰 Articles",
       "nature.tout": "Tout",
       "nature.videos": "▶ Vidéos",
+      "nature.prefs": "Onglets du fil",
+      "changelog.v356.item1":
+        "Dans Réglages → Affichage, choisissez quels onglets du fil afficher : Articles, Tout et Vidéos.",
       "empty.nature-articles.title": "Aucun article",
       "empty.nature-articles.msg":
         "Aucune actu à afficher pour l'instant. Repasse sur « Tout » ou actualise.",
@@ -859,7 +862,7 @@
       "setgrp.mute.t": "🚫 Muted words",
       "setgrp.mute.d": "Stop seeing certain topics",
       "setgrp.display.t": "🎨 Display",
-      "setgrp.display.d": "Language, colours, cards, videos, breaks",
+      "setgrp.display.d": "Language, colours, tabs, cards, videos, breaks",
       "setgrp.reading.t": "📖 Reading and listening",
       "setgrp.reading.d": "Opening articles, voice, notifications",
       "setgrp.backup.t": "💾 Backup",
@@ -1001,6 +1004,9 @@
       "nature.articles": "📰 Articles",
       "nature.tout": "All",
       "nature.videos": "▶ Videos",
+      "nature.prefs": "Feed tabs",
+      "changelog.v356.item1":
+        "In Settings → Display, choose which feed tabs to show: Articles, All and Videos.",
       "empty.nature-articles.title": "No articles",
       "empty.nature-articles.msg":
         "No news to show right now. Go back to “All” or refresh.",
