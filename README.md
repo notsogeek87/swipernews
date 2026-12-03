@@ -23,6 +23,8 @@ Sur Android, l'app est empaquetée avec Capacitor et embarque son propre
 
 Sur Android, le mode IA du fil résume aussi les vidéos YouTube à partir de leurs sous-titres disponibles. Avec le réglage « Résumé IA sur les cartes » activé et le modèle installé, ✨ bascule le mode résumé du fil aussi bien depuis une carte YouTube que depuis un article. Si le réglage est désactivé, ✨ ouvre le résumé dans le lecteur.
 
+Quand le réglage de résumé est actif et le modèle installé, SwiperNews peut préparer les résumés des cinq prochains articles admissibles en arrière-plan. Android affiche une notification temporaire pendant le calcul. Les résultats s’affichent au retour dans le fil. Les conditions choisies dans les réglages, dont l’option en Wi-Fi et en charge, s’appliquent aussi en arrière-plan. [Fonctionnement Android](docs/architecture/2026-12-03-resumes-arriere-plan.md)
+
 ## Fonctionnalités
 
 - Navigation par swipe vertical plein écran (flèches ↑↓ / espace au clavier aussi)

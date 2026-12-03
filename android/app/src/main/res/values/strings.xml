@@ -114,4 +114,5 @@
     <string name="listen_play">Lecture</string>
     <string name="listen_pause">Pause</string>
     <string name="listen_stop">Arrêter</string>
+    <string name="card_summary_notification">Préparation des résumés d’articles</string>
 </resources>

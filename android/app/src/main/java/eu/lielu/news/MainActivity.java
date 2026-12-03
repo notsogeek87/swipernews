@@ -208,6 +208,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onResume() {
+        CardSummaryService.stopForResume();
         super.onResume();
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().evaluateJavascript(RESUME_JS, null);

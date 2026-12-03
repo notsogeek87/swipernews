@@ -30,6 +30,7 @@
         <exclude domain="root" path="app_webview/GrShaderCache/" />
         <exclude domain="root" path="app_webview/Crashpad/" />
         <exclude domain="file" path="reader_blocklist_cache.txt" />
+        <exclude domain="sharedpref" path="card_summary_results.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="app_webview/Default/Cache/" />
@@ -41,5 +42,6 @@
         <exclude domain="root" path="app_webview/GrShaderCache/" />
         <exclude domain="root" path="app_webview/Crashpad/" />
         <exclude domain="file" path="reader_blocklist_cache.txt" />
+        <exclude domain="sharedpref" path="card_summary_results.xml" />
     </device-transfer>
 </data-extraction-rules>

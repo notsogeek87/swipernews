@@ -4277,6 +4277,64 @@ ${Array.from({ length: 12 }, (_, k) => {
         pred
       );
 
+    // Le service reçoit cinq articles admissibles et le fil importe ses résultats au retour.
+    {
+      const { browser, page } = await lancer({ "fluxswipe.cardai.v1": "wifi" }, OK);
+      try {
+        const r = await page.evaluate(async () => {
+          const pont = window.Capacitor.Plugins.InAppBrowser;
+          let lot;
+          pont.cardSummaryQueue = async (value) => {
+            lot = value;
+          };
+          const cartes = Array.from({ length: 8 }, (_, i) => {
+            const el = document.createElement("article");
+            el.className = "card";
+            el.dataset.id = String(9000 + i);
+            cardReg.set(9000 + i, {
+              kind: i === 1 ? "learn" : "news",
+              title: "Test " + i,
+              link: "https://ex.test/arriere-plan/" + i,
+            });
+            return el;
+          });
+          feedEl.append(...cartes);
+          cardAiMode = true;
+          preparerLotArrierePlan(cartes[0]);
+          const avecCourante = lot.articles.map((item) => item.title);
+          cardAiMode = false;
+          const cache = newsKey(cardReg.get(9003));
+          const texte =
+            "Résumé local préparé pendant que SwiperNews était en arrière-plan.";
+          memoResume(cache, texte);
+          preparerLotArrierePlan(cartes[0]);
+          const wifi = lot.wifiOnly;
+          const keys = lot.articles.map((item) => item.key);
+          const titres = lot.articles.map((item) => item.title);
+          pont.cardSummaryResults = async () => ({ [keys[0]]: texte });
+          await recupererLotArrierePlan();
+          const importe = cardAiCache.get(keys[0]) === texte;
+          cardAiPref = "off";
+          preparerLotArrierePlan(cartes[0]);
+          return { titres, avecCourante, importe, off: lot.articles.length === 0, wifi };
+        });
+        if (
+          r.avecCourante.join(",") !== "Test 0,Test 2,Test 3,Test 4,Test 5,Test 6" ||
+          r.titres.join(",") !== "Test 2,Test 4,Test 5,Test 6" ||
+          !r.importe ||
+          !r.off ||
+          !r.wifi
+        ) {
+          throw new Error("Lot de résumés invalide " + JSON.stringify(r));
+        }
+        console.log(
+          "arrière-plan : cinq articles admissibles, cache importé et réglage Arrêt respecté"
+        );
+      } finally {
+        await browser.close();
+      }
+    }
+
     // 0. Ouverture à froid, mode résumé déjà actif : le texte de la carte sous les yeux ne
     // doit jamais RECULER (retour d'essai : « le résumé de la première carte saute au début »).
     {

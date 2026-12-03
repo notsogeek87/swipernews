@@ -78,6 +78,8 @@
       "nature.tout": "Tout",
       "nature.videos": "▶ Vidéos",
       "nature.prefs": "Onglets du fil",
+      "changelog.v357.item1":
+        "Sur Android, SwiperNews peut préparer les résumés IA des cinq prochains articles quand l’application passe en arrière-plan.",
       "changelog.v356.item1":
         "Dans Réglages → Affichage, choisissez quels onglets du fil afficher : Articles, Tout et Vidéos.",
       "empty.nature-articles.title": "Aucun article",
@@ -1005,6 +1007,8 @@
       "nature.tout": "All",
       "nature.videos": "▶ Videos",
       "nature.prefs": "Feed tabs",
+      "changelog.v357.item1":
+        "On Android, SwiperNews can prepare AI summaries for the next five articles while the app is in the background.",
       "changelog.v356.item1":
         "In Settings → Display, choose which feed tabs to show: Articles, All and Videos.",
       "empty.nature-articles.title": "No articles",

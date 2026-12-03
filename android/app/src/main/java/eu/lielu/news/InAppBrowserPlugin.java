@@ -98,6 +98,7 @@ public class InAppBrowserPlugin extends Plugin {
         if (sysVoice != null && sysVoice.matches("[A-Za-z0-9_.\\-]{1,80}")) {
             intent.putExtra(InAppBrowserActivity.EXTRA_SYS_VOICE, sysVoice);
         }
+        cardAiBackground = null; // Le lecteur utilise le même moteur de résumé.
         activity.startActivity(intent);
         // API 34+ : l'animation est déclarée par l'activité entrante elle-même.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -827,6 +828,7 @@ public class InAppBrowserPlugin extends Plugin {
 
     @PluginMethod
     public void listenStart(PluginCall call) {
+        cardAiBackground = null; // Le service audio possède sa propre file.
         JSArray arr = call.getArray("items");
         if (arr == null || arr.length() == 0) {
             call.reject("rien à lire");
@@ -1033,13 +1035,13 @@ public class InAppBrowserPlugin extends Plugin {
      * c'est le but de l'essai, savoir si le résumé arrive avant le doigt.
      *
      * Le modèle pèse des centaines de Mo : il est libéré après CARD_AI_IDLE_MS sans
-     * demande, et à la demande de la page (lecteur ouvert, écoute, arrière-plan). Le
+     * demande, et à la demande de la page (lecteur ouvert, écoute, passage au service). Le
      * drapeau d'annulation du moteur est GLOBAL (summarizer_jni.cpp) : la page ne doit
      * jamais faire tourner ces résumés en même temps que ceux du lecteur ou de l'écoute.
      */
     private static final long CARD_AI_IDLE_MS = 90_000;
     /** Le début de l'article suffit pour deux phrases, et se lit plus vite (voir FlashSummarizer). */
-    private static final int CARD_AI_ARTICLE_CHARS = 3000;
+    static final int CARD_AI_ARTICLE_CHARS = 3000;
     /** Délai avant libération du modèle ; allongé par cardSummaryWarm en mode résumé. */
     private long cardAiIdleMs = CARD_AI_IDLE_MS;
     private FlashSummarizer cardAi;
@@ -1059,33 +1061,109 @@ public class InAppBrowserPlugin extends Plugin {
         JSObject res = new JSObject();
         res.put("engine", Summarizer.isAvailable());
         res.put("installed", new SummaryModelStore(ctx).activeFile() != null);
-        boolean unmetered = false;
-        try {
-            android.net.ConnectivityManager cm =
-                (android.net.ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
-            unmetered = cm != null && cm.getActiveNetworkInfo() != null
-                && cm.getActiveNetworkInfo().isConnected() && !cm.isActiveNetworkMetered();
-        } catch (RuntimeException e) {
-            // pas de droit ou service absent : on considère le réseau comme facturé
-        }
-        res.put("unmetered", unmetered);
-        boolean charging = false;
-        try {
-            android.os.BatteryManager bm =
-                (android.os.BatteryManager) ctx.getSystemService(Context.BATTERY_SERVICE);
-            charging = bm != null && bm.isCharging();
-        } catch (RuntimeException e) {
-            // inconnu : pas en charge
-        }
-        res.put("charging", charging);
-        PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-        res.put("powerSave", pm != null && pm.isPowerSaveMode());
+        res.put("unmetered", isUnmetered(ctx));
+        res.put("charging", isCharging(ctx));
+        res.put("powerSave", isPowerSave(ctx));
         call.resolve(res);
+    }
+
+    private static boolean isUnmetered(Context ctx) {
+        android.net.ConnectivityManager cm = ctx.getSystemService(android.net.ConnectivityManager.class);
+        android.net.Network network = cm == null ? null : cm.getActiveNetwork();
+        android.net.NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
+        return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+    }
+
+    private static boolean isCharging(Context ctx) {
+        android.os.BatteryManager battery = ctx.getSystemService(android.os.BatteryManager.class);
+        return battery != null && battery.isCharging();
+    }
+
+    private static boolean isPowerSave(Context ctx) {
+        PowerManager power = ctx.getSystemService(PowerManager.class);
+        return power != null && power.isPowerSaveMode();
+    }
+
+    static boolean cardSummaryAllowed(Context ctx, boolean wifiOnly) {
+        return !isPowerSave(ctx) && (!wifiOnly || (isUnmetered(ctx) && isCharging(ctx)));
+    }
+
+    private static final class CardAiBatch {
+        final JSONArray articles;
+        final String lang;
+        final int maxChars;
+        final boolean wifiOnly;
+
+        CardAiBatch(JSONArray articles, String lang, int maxChars, boolean wifiOnly) {
+            this.articles = articles;
+            this.lang = lang;
+            this.maxChars = maxChars;
+            this.wifiOnly = wifiOnly;
+        }
+    }
+
+    private volatile CardAiBatch cardAiBackground;
+    private boolean cardAiPaused;
+
+    /** Instantané envoyé pendant que le fil est visible. Aucun calcul n'est démarré ici. */
+    @PluginMethod
+    public void cardSummaryQueue(PluginCall call) {
+        final JSArray requested = call.getArray("articles");
+        final JSONArray articles = new JSONArray();
+        if (requested != null) {
+            for (int i = 0; i < requested.length() && articles.length() < CardSummaryService.MAX_ARTICLES; i++) {
+                final JSONObject item = requested.optJSONObject(i);
+                if (item != null && !item.optString("key").isEmpty()
+                    && InAppBrowserActivity.isWebUrl(item.optString("link"))) {
+                    articles.put(item);
+                }
+            }
+        }
+        cardAiBackground = articles.length() == 0 ? null
+            : new CardAiBatch(articles, call.getString("lang", "fr"), call.getInt("maxChars", 0),
+                Boolean.TRUE.equals(call.getBoolean("wifiOnly", false)));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void cardSummaryResults(PluginCall call) {
+        final JSObject results = new JSObject();
+        CardSummaryService.results(getContext()).getAll().forEach(results::put);
+        call.resolve(results);
+    }
+
+    @Override
+    protected void handleOnPause() {
+        cardAiPaused = true;
+        final CardAiBatch batch = cardAiBackground;
+        cardAiBackground = null;
+        final Context ctx = getContext();
+        releaseCardAi("liberation");
+        if (batch == null || ListenService.isActive() || !cardSummaryAllowed(ctx, batch.wifiOnly)
+            || !Summarizer.isAvailable() || new SummaryModelStore(ctx).activeFile() == null) return;
+        CardSummaryService.start(ctx, batch.articles, batch.lang, batch.maxChars, batch.wifiOnly);
+    }
+
+    @Override
+    protected void handleOnResume() {
+        cardAiPaused = false;
     }
 
     @PluginMethod
     public void cardSummarize(PluginCall call) {
+        cardAiMain.post(() -> cardSummarizeOnMain(call));
+    }
+
+    private void cardSummarizeOnMain(PluginCall call) {
         final String key = call.getString("key", "");
+        if (cardAiPaused) {
+            JSObject result = new JSObject();
+            result.put("key", key);
+            result.put("dropped", true);
+            result.put("reason", "liberation");
+            call.resolve(result);
+            return;
+        }
         final String lang = "en".equals(call.getString("lang", "fr")) ? "en" : "fr";
         if (!ensureCardAi(lang)) {
             call.reject("indisponible");
@@ -1136,6 +1214,14 @@ public class InAppBrowserPlugin extends Plugin {
      */
     @PluginMethod
     public void cardSummaryWarm(PluginCall call) {
+        cardAiMain.post(() -> cardSummaryWarmOnMain(call));
+    }
+
+    private void cardSummaryWarmOnMain(PluginCall call) {
+        if (cardAiPaused) {
+            call.resolve();
+            return;
+        }
         final String lang = "en".equals(call.getString("lang", "fr")) ? "en" : "fr";
         final long keep = call.getLong("keepMs", CARD_AI_IDLE_MS);
         cardAiIdleMs = Math.max(CARD_AI_IDLE_MS, Math.min(keep, 10 * 60_000L));
@@ -1153,6 +1239,10 @@ public class InAppBrowserPlugin extends Plugin {
     /** Abandonne les demandes dont la clé n'est pas dans {@code keep} (cartes dépassées). */
     @PluginMethod
     public void cardSummaryDrop(PluginCall call) {
+        cardAiMain.post(() -> cardSummaryDropOnMain(call));
+    }
+
+    private void cardSummaryDropOnMain(PluginCall call) {
         final java.util.Set<String> keep = new java.util.HashSet<>();
         final JSArray arr = call.getArray("keep");
         if (arr != null) {
@@ -1171,6 +1261,10 @@ public class InAppBrowserPlugin extends Plugin {
 
     @PluginMethod
     public void cardSummaryRelease(PluginCall call) {
+        cardAiMain.post(() -> cardSummaryReleaseOnMain(call));
+    }
+
+    private void cardSummaryReleaseOnMain(PluginCall call) {
         releaseCardAi("liberation");
         call.resolve();
     }

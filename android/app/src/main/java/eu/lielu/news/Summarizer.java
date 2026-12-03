@@ -149,10 +149,13 @@ public final class Summarizer {
     private static native int nativeGenerate(long handle, byte[] system, byte[] user, int maxNew,
                                              Sink sink);
 
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    // Le fil, le service et le lecteur se relaient. La libération d'un moteur
+    // doit précéder le chargement du suivant (mémoire et annulation JNI globale).
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
+    private volatile boolean released;
     private final Handler main = new Handler(Looper.getMainLooper());
 
-    // Touchés uniquement depuis `worker`.
+    // Touchés uniquement depuis WORKER.
     private long handle;
     private String loadedPath;
 
@@ -196,6 +199,7 @@ public final class Summarizer {
             main.post(() -> l.onError(ERR_UNAVAILABLE));
             return;
         }
+        if (released) return;
         final int my = ++gen;
         nativeCancel();
         java.util.List<String> all = splitParts(text);
@@ -206,8 +210,8 @@ public final class Summarizer {
             : brief ? videoSystemPrompt(lang) : multi ? partSystemPrompt(lang) : systemPrompt(lang))
             .getBytes(StandardCharsets.UTF_8);
         final String path = model.getAbsolutePath();
-        worker.execute(() -> {
-            if (my != gen) return;  // supplantée avant d'avoir commencé
+        WORKER.execute(() -> {
+            if (released || my != gen) return;  // supplantée avant d'avoir commencé
             if (!ensureLoaded(path)) {
                 post(my, () -> l.onError(ERR_LOAD));
                 return;
@@ -282,13 +286,11 @@ public final class Summarizer {
      * attend simplement la fin du chargement, qu'il aurait dû faire lui-même.
      */
     public void warmUp(File model) {
-        if (!LIB_OK || worker.isShutdown()) return;
+        if (!LIB_OK || released) return;
         final String path = model.getAbsolutePath();
-        try {
-            worker.execute(() -> ensureLoaded(path));
-        } catch (java.util.concurrent.RejectedExecutionException e) {
-            // libéré entre le test et l'appel : rien à préchauffer
-        }
+        WORKER.execute(() -> {
+            if (!released) ensureLoaded(path);
+        });
     }
 
     /** Interrompt la génération en cours (sans libérer le modèle). */
@@ -298,18 +300,18 @@ public final class Summarizer {
     }
 
     /**
-     * Libère le modèle (la mémoire qu'il occupe se compte en centaines de Mo) ET le
-     * fil de travail : l'objet n'est plus utilisable ensuite.
+     * Libère le modèle (la mémoire qu'il occupe se compte en centaines de Mo).
+     * L'objet n'est plus utilisable ensuite.
      */
     public void release() {
-        if (worker.isShutdown()) return;
+        if (released) return;
+        released = true;
         cancel();
-        worker.execute(() -> {
+        WORKER.execute(() -> {
             if (handle != 0) nativeFree(handle);
             handle = 0;
             loadedPath = null;
         });
-        worker.shutdown();   // la libération ci-dessus s'exécute encore ; plus aucune demande ensuite
     }
 
     private boolean ensureLoaded(String path) {

@@ -2146,7 +2146,7 @@
      dans CACHE (sw.js), en gardant les deux numéros alignés. -->
 <script src="src/lib.js?v=335"></script>
 <script src="src/learn-core.js?v=281"></script>
-<script src="src/i18n.js?v=356"></script>
+<script src="src/i18n.js?v=357"></script>
 
 <script>
 /* Filet de sécurité : si les modules partagés manquent ou sont d'une autre
@@ -4161,7 +4161,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="356";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="357";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -4172,6 +4172,7 @@ const APP_VERSION="356";   // doit correspondre au ?v= des <script> et à CACHE 
    bas). `items` sont des clés i18n (T()), jamais du texte en dur : une
    « nouveauté » est un texte d'interface comme un autre. */
 const CHANGELOG=[
+  {v:357,date:"2026-12-03",items:["changelog.v357.item1"]},
   {v:356,date:"2026-12-01",items:["changelog.v356.item1"]},
   {v:352,date:"2026-11-24",items:["changelog.v352.item1"]},
   {v:340,date:"2026-11-23",items:[
@@ -4870,7 +4871,9 @@ function pontResume(){
 function cardAiDispo(){return cardAiPref!=="off"&&!!pontResume()&&!!cardAiEtat&&cardAiEtat.engine&&cardAiEtat.installed;}
 // L'état du moteur se demande une fois au démarrage : sans lui, le premier ✨ ne saurait pas
 // encore qu'il peut résumer dans la carte (et ouvrirait la feuille du lecteur).
-if(cardAiPref!=="off")setTimeout(()=>etatResume().then(()=>{try{updateRail();rechaufferModele();appliquerMode(currentCardEl(),false,true);}catch(e){}}),0);
+if(cardAiPref!=="off")setTimeout(()=>etatResume().then(()=>{
+  try{updateRail();reprendreResumesCartes();}catch(e){}
+}),0);
 function setCardAiPref(v){
   if(!CARD_AI_MODES.includes(v)||v===cardAiPref)return;
   cardAiPref=v;
@@ -4901,6 +4904,7 @@ function planifierResumes(card,geste){
   if(card===cardAiCarte)return;
   cardAiCarte=card;clearTimeout(cardAiT);
   libererHauteurs(card);
+  preparerLotArrierePlan(card);
   // Mode résumé : la carte d'arrivée s'affiche sur son résumé. Arrivée SANS geste (fil
   // renouvelé, réouverture, reprise de lecture) : on part tout de suite, sans montrer
   // l'extrait 350 ms — sur la 1re carte d'un fil neuf, regardée immobile, ça se voyait
@@ -4911,12 +4915,56 @@ function planifierResumes(card,geste){
   // démarre donc presque tout de suite (un défilement rapide la fait abandonner).
   cardAiT=setTimeout(preparerResumes,modeResumeActif()?400:CARD_AI_DWELL_MS);
 }
+/* Android reçoit la suite avant que la WebView soit masquée ou suspendue. */
+let lotArrierePlanEnvoye=false;
+function preparerLotArrierePlan(card){
+  const p=pontResume();
+  if(!p||typeof p.cardSummaryQueue!=="function"||document.visibilityState!=="visible")return;
+  const articles=[];
+  const i=card?Array.prototype.indexOf.call(feedEl.children,card):-1;
+  if(i>=0&&cardAiPref!=="off"&&!ecouteActive){
+    const vus=new Set();
+    function ajouter(it){
+      const key=newsKey(it);
+      if(!key||vus.has(key))return false;
+      vus.add(key);
+      if(!cardAiCache.has(key)&&!cardAiEchecs.has(key))articles.push(entreeResume(it,key));
+      return true;
+    }
+    const courante=carteResumable(card);
+    if(courante&&(cardAiMode||cardAiFlux?.el===card))ajouter(courante);
+    for(let n=i+1,suivants=0;n<feedEl.children.length&&suivants<5;n++){
+      const it=carteResumable(feedEl.children[n]);
+      if(it&&ajouter(it))suivants++;
+    }
+  }
+  if(!articles.length&&!lotArrierePlanEnvoye)return;
+  lotArrierePlanEnvoye=articles.length>0;
+  p.cardSummaryQueue({articles,lang:LANG==="en"?"en":"fr",maxChars:articles.length?placeResume():0,
+    wifiOnly:cardAiPref==="wifi"}).catch(()=>{});
+}
+let lotArrierePlanEnCours=null;
+function recupererLotArrierePlan(){
+  const p=pontResume();
+  if(!p||typeof p.cardSummaryResults!=="function")return null;
+  if(!lotArrierePlanEnCours)lotArrierePlanEnCours=p.cardSummaryResults().then(res=>{
+    for(const [k,t] of Object.entries(res||{})){
+      if(!k||typeof t!=="string"||t.length<30||cardAiCache.has(k))continue;
+      if(cardAiEchecs.delete(k)){
+        const el=currentCardEl(),it=carteResumable(el);
+        if(it&&newsKey(it)===k)delete el.dataset.ai;
+      }
+      cardAiPartiel.delete(k);memoResume(k,t,false);
+    }
+  }).catch(()=>{}).finally(()=>{lotArrierePlanEnCours=null;});
+  return lotArrierePlanEnCours;
+}
 /* La préparation d'avance : rien d'affiché, seulement le cache rempli. */
 async function preparerResumes(){
   const p=pontResume();
   if(!p||cardAiPref==="off"||ecouteActive||cardAiFlux||document.visibilityState!=="visible")return;
   const etat=await etatResume();
-  if(!etat||!(etat.engine&&etat.installed)||etat.powerSave)return;
+  if(document.visibilityState!=="visible"||!etat||!(etat.engine&&etat.installed)||etat.powerSave)return;
   if(cardAiPref==="wifi"&&!(etat.unmetered&&etat.charging))return;
   const i=currentIndex();
   if(i<0||feedEl.children[i]!==cardAiCarte||cardAiFlux)return;   // on a bougé (ou touché) entre-temps
@@ -4966,15 +5014,19 @@ function placeResume(){
     return cardAiPlace;
   }catch(e){return 0;}
 }
+function entreeResume(it,key){
+  return {key,title:it.title||"",link:it.link,videoId:videoIdOf(it)||"",excerpt:(it.desc||"").slice(0,3000)};
+}
 function demanderResume(p,it,k,direct){
-  return p.cardSummarize({key:k,title:it.title||"",link:it.link,videoId:videoIdOf(it)||"",excerpt:(it.desc||"").slice(0,3000),lang:LANG==="en"?"en":"fr",stream:direct,maxChars:placeResume()})
+  return p.cardSummarize({...entreeResume(it,k),lang:LANG==="en"?"en":"fr",stream:direct,maxChars:placeResume()})
     .then(r=>{if(r&&!r.dropped)noterMesure(r,typeof r.text==="string"&&r.text.trim().length>=30,direct);return r;});
 }
-function memoResume(k,t){
+function memoResume(k,t,actualiserLot=true){
   t=phrasesCompletes(t);
   cardAiCache.delete(k);cardAiCache.set(k,t);
   while(cardAiCache.size>CARD_AI_CACHE_MAX)cardAiCache.delete(cardAiCache.keys().next().value);
   try{localStorage.setItem(LS_CARDAI_CACHE,JSON.stringify(Object.fromEntries(cardAiCache)));}catch(e){warn("save cardai cache",e);}
+  if(actualiserLot)preparerLotArrierePlan(currentCardEl());
 }
 function noterMesure(r,ok,direct){
   const m={t:Date.now(),w:+r.waitMs||0,f:+r.fetchMs||0,g:+r.genMs||0,s:String(r.source||""),ok:ok?1:0,d:direct?1:0};
@@ -5036,6 +5088,7 @@ function setCardAiMode(on){
   cardAiMode=on;
   try{localStorage.setItem(LS_CARDAI_MODE,on?"1":"0");}catch(e){warn("save cardai mode",e);}
   if(on)rechaufferModele();
+  preparerLotArrierePlan(currentCardEl());
 }
 /* Mode résumé : le modèle est chargé D'AVANCE (son chargement est la part la plus lente du
    premier résumé, et il était libéré après 90 s sans demande) et gardé 5 min entre deux
@@ -5074,7 +5127,7 @@ function resumeDansCarte(){
 const CARD_AI_MODE_MS=350;
 function appliquerMode(el,tout,sansDelai){
   clearTimeout(cardAiModeT);
-  if(!modeResumeActif()||!el)return;
+  if(!modeResumeActif()||!el||lotArrierePlanEnCours||document.visibilityState!=="visible")return;
   const it=carteResumable(el);
   if(!it||el.dataset.ai==="sum"||el.dataset.ai==="echec")return;
   const k=newsKey(it);
@@ -5313,7 +5366,7 @@ async function resumerEnDirect(el,it,k,deja,essai){
     noterDiag("diag.interrompu",{r:T("cardai.raison."+(r.reason||"abandon"))});
     // Carte toujours sous les yeux, mode actif, app au premier plan : on reprend AUSSITÔT,
     // en gardant ce qui était déjà écrit — au plus deux fois, au-delà on rend l'extrait.
-    if(el===currentCardEl()&&modeResumeActif()&&document.visibilityState==="visible"&&(essai||0)<2){
+    if(el===currentCardEl()&&modeResumeActif()&&!lotArrierePlanEnCours&&!cardAiCache.has(k)&&document.visibilityState==="visible"&&(essai||0)<2){
       resumerEnDirect(el,it,k,f.txt,(essai||0)+1);
       return;
     }
@@ -5374,11 +5427,14 @@ function retirerResumesCartes(){
 }
 function libererResumesCartes(pourquoi){
   clearTimeout(cardAiT);cardAiCarte=null;
+  if(pourquoi!=="arriereplan")preparerLotArrierePlan(null);
   if(!cardAiUtilise)return;
   cardAiUtilise=false;
   if(cardAiFlux&&pourquoi)noterDiag("diag.liberation",{r:T("cardai.raison."+pourquoi)});
   const p=pontResume();
-  if(p&&typeof p.cardSummaryRelease==="function")p.cardSummaryRelease().catch(()=>{});
+  // Le cycle de vie Android libère déjà le moteur du fil avant de lancer son service.
+  if(p&&typeof p.cardSummaryRelease==="function"&&
+      (pourquoi!=="arriereplan"||typeof p.cardSummaryQueue!=="function"))p.cardSummaryRelease().catch(()=>{});
 }
 function cardAiRow(){
   const manque=cardAiPref!=="off"&&cardAiEtat&&!(cardAiEtat.engine&&cardAiEtat.installed);
@@ -5490,8 +5546,16 @@ function onRetourPremierPlan(){
   reprendreBarre();
   reprendreVideo();   // après la barre : une vidéo relancée la masque (hideTop)
   maybeShowNotifNudge();
+  reprendreResumesCartes();
   refreshIfStale();
-  cardAiCarte=null;rechaufferModele();planifierResumes(currentCardEl());   // reprendre les résumés là où on lit
+}
+function reprendreResumesCartes(){
+  const reprendre=()=>{
+    if(document.visibilityState!=="visible")return;
+    cardAiCarte=null;rechaufferModele();planifierResumes(currentCardEl());
+  };
+  const lot=recupererLotArrierePlan();
+  if(lot)lot.then(reprendre);else reprendre();
 }
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden"){
