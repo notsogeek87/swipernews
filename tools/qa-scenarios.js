@@ -46,7 +46,9 @@ const WIKI_OK = JSON.stringify({
 });
 
 async function boot(opts = {}) {
-  const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
+  const browser = await chromium.launch({
+    executablePath: process.env.QA_CHROMIUM || "/opt/pw-browsers/chromium",
+  });
   const ctx = await browser.newContext({ viewport: { width: 412, height: 900 } });
   const page = await ctx.newPage();
   const errors = [];
@@ -4060,14 +4062,14 @@ ${Array.from({ length: 12 }, (_, k) => {
      la feuille du lecteur restent comme avant. Et ce qui ne doit rien coûter : réglage coupé par défaut,
      défilement rapide, Wikipédia, préparation hors Wi-Fi, stockage abîmé. */
   async resumecartes() {
-    const lancer = async (storage, etat, rss = RSS_OK) => {
+    const lancer = async (storage, etat, rss = RSS_OK, echecPrep = false) => {
       const r = await boot({
         storage: Object.assign(
           { "fluxswipe.notifnudge.answered.v1": "1" },
           READY,
           storage
         ),
-        init: (etat) => {
+        init: ({ etat, echecPrep }) => {
           window.__calls = [];
           window.__drops = [];
           window.__releases = 0;
@@ -4167,7 +4169,7 @@ ${Array.from({ length: 12 }, (_, k) => {
                     }
                     enVol.set(o.key, res);
                     // Préparation : elle aussi s'écrit morceau par morceau (événement natif).
-                    const tp = texte(o);
+                    const tp = echecPrep ? "" : texte(o);
                     (tp ? tp.match(/.{1,20}/g) : []).forEach((b, i) =>
                       setTimeout(
                         () =>
@@ -4206,7 +4208,7 @@ ${Array.from({ length: 12 }, (_, k) => {
             },
           };
         },
-        initArg: etat,
+        initArg: { etat, echecPrep },
       });
       await r.page.route("**/__qa_feed*", (x) =>
         x.fulfill({ status: 200, contentType: "application/xml", body: rss })
@@ -4329,6 +4331,40 @@ ${Array.from({ length: 12 }, (_, k) => {
         }
         console.log(
           "arrière-plan : cinq articles admissibles, cache importé et réglage Arrêt respecté"
+        );
+      } finally {
+        await browser.close();
+      }
+    }
+
+    // Écran déplié : une préparation vide ne doit pas faire sauter la carte suivante.
+    {
+      const { browser, page } = await lancer(
+        { "fluxswipe.cardai.v1": "on", "fluxswipe.cardai.mode.v1": "1" },
+        OK,
+        RSS_OK,
+        true
+      );
+      try {
+        await page.setViewportSize({ width: 924, height: 1224 });
+        const cible = await page.evaluate(() => {
+          const appels = window.__calls.filter((c) => !c.stream);
+          const i = [...feedEl.children].findIndex((el, i) => {
+            const it = carteResumable(el);
+            return i > currentIndex() && it && appels.some((c) => c.key === newsKey(it));
+          });
+          if (i < 0) throw new Error("Aucune carte suivante préparée");
+          return i;
+        });
+        await aller(page, cible);
+        await page.waitForFunction(
+          (i) =>
+            feedEl.children[i] === currentCardEl() &&
+            currentCardEl().dataset.ai === "sum",
+          cible
+        );
+        console.log(
+          "écran déplié : le résumé démarre au swipe après une préparation vide"
         );
       } finally {
         await browser.close();
