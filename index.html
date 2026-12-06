@@ -311,14 +311,18 @@
     backdrop-filter:blur(18px) saturate(.85);
     -webkit-mask-image:linear-gradient(to top,#000 72%,transparent 100%);
     mask-image:linear-gradient(to top,#000 72%,transparent 100%)}
-  /* Le dégradé suit le bloc de lecture en mode résumé IA et laisse la photo
-     nette au-dessus, y compris pendant la préparation du résumé. */
+  /* Le dégradé couvre toute la photo pour que la lumière baisse doucement,
+     à la même hauteur pendant la préparation et la lecture du résumé. */
   html:where(:not(.paysagelarge)) .card--img:is([data-ai="flux"],[data-ai="sum"]) .card__bg::after{
-    background:none}
+    background:linear-gradient(to bottom,rgba(var(--bg-rgb),.14) 0%,rgba(var(--bg-rgb),.16) 19%,
+      rgba(var(--bg-rgb),.32) 34%,rgba(var(--bg-rgb),.60) 56%,rgba(var(--bg-rgb),.84) 79%,rgba(var(--bg-rgb),.97) 100%)}
+  /* Le flou se fond sur le haut du bloc. Il calme les détails des photos
+     chargées sans ajouter une bande sombre au niveau de la source. */
   html:where(:not(.paysagelarge)) .card--img:is([data-ai="flux"],[data-ai="sum"]) .card__body::before{
-    top:-12px;background:linear-gradient(to bottom,transparent,rgba(var(--bg-rgb),.84) 40px,rgba(var(--bg-rgb),.97));
-    -webkit-backdrop-filter:none;backdrop-filter:none;
-    -webkit-mask-image:none;mask-image:none}
+    top:-64px;
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.2) 45px,rgba(0,0,0,.8) 100px,#000 150px);
+    mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.2) 45px,rgba(0,0,0,.8) 100px,#000 150px)}
   /* Halo autour des lettres : c'est lui qui traite les fonds CLAIRS. Un flou est
      un filtre passe-bas, il conserve la luminance moyenne — un ciel à 200 reste
      à 200 après flou. Le contraste doit donc venir du texte, pas de l'image. */
@@ -4169,7 +4173,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="359";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="360";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
