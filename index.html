@@ -227,7 +227,8 @@
      rendu qu'on obtient en ajustant le dégradé au-dessus */
   .card__bg{position:absolute;inset:0;background-size:cover;background-position:center;transform:scale(1.08)}
   .card__bg::after{content:"";position:absolute;inset:0;
-    background:linear-gradient(to top,rgba(25,5,1,.96) 0%,rgba(25,5,1,.82) 28%,rgba(25,5,1,.25) 60%,rgba(25,5,1,.55) 100%)}
+    background:linear-gradient(to bottom,rgba(var(--bg-rgb),.14) 0%,rgba(var(--bg-rgb),.16) 19%,
+      rgba(var(--bg-rgb),.32) 34%,rgba(var(--bg-rgb),.60) 56%,rgba(var(--bg-rgb),.84) 79%,rgba(var(--bg-rgb),.97) 100%)}
   /* Carte sans image : les barres verticales du hero Altius (spectre
      thermique, le motif signature de la charte), en corail, pleine opacité au
      centre et fondues aux deux bords — le seul habillage décoratif du
@@ -238,7 +239,7 @@
     -webkit-mask-image:linear-gradient(to top,transparent 0%,#000 50%,transparent 100%);
     mask-image:linear-gradient(to top,transparent 0%,#000 50%,transparent 100%);opacity:.3}
 
-  :root[data-apptheme="noel"] .card__bg::after{
+  :root.paysagelarge[data-apptheme="noel"] .card__bg::after{
     background:linear-gradient(to top,rgba(var(--bg-rgb),.96) 0%,rgba(var(--bg-rgb),.82) 28%,rgba(var(--bg-rgb),.25) 60%,rgba(var(--bg-rgb),.55) 100%)}
   /* Points de neige statiques sur les cartes sans photo. */
   :root[data-apptheme="noel"] .card__noimg::after{
@@ -288,38 +289,14 @@
      YouTube, dessous, restent touchables. */
   .card--playing.card--peek .card__body{opacity:1!important;pointer-events:none!important;transition:opacity .18s ease}
   .card--playing.card--peek .card__desc,.card--playing.card--peek .card__actions{display:none}
-  /* …et l'aperçu ne doit pas MANGER les contrôles de YouTube, posés en bas du
-     lecteur (barre de progression, temps, plein écran) : le flou local du bloc
-     de texte les rendait illisibles, et le texte comme le rail les
-     recouvraient. Pendant l'aperçu, pas de flou (le halo du titre suffit) et
-     texte + rail remontent de --vidctl, la hauteur de cette barre. */
-  .card--playing.card--peek .card__body::before{display:none}
+  /* Remonte le texte et le rail au-dessus des contrôles de YouTube. */
   .card--playing.card--peek .card__body{padding-bottom:calc(44px + var(--vidctl) + max(env(safe-area-inset-bottom),var(--sysbot,0px)))}
   .rail.rail--vid{bottom:calc(44px + var(--vidctl) + max(env(safe-area-inset-bottom),var(--sysbot,0px)))}
   .card__body{position:relative;z-index:2;padding:28px 22px calc(44px + max(env(safe-area-inset-bottom),var(--sysbot,0px)));
     transition:opacity .18s ease}
-  /* Flou LOCAL derrière le texte, solidaire du bloc : il couvre exactement le
-     texte quelle que soit sa longueur, et se fond au-dessus (masque) pour ne pas
-     laisser d'arête. Volontairement sans `brightness` : l'image garde sa
-     luminosité, on ne fait que supprimer le détail qui parasite la lecture.
-     Réservé aux cartes AVEC image — inutile de payer une passe GPU sur un
-     dégradé. content-visibility limite le coût aux 1-3 cartes réellement rendues. */
-  .card--img .card__body::before{
-    content:"";position:absolute;left:0;right:0;bottom:0;top:-56px;
-    z-index:-1;pointer-events:none;
-    -webkit-backdrop-filter:blur(18px) saturate(.85);
-    backdrop-filter:blur(18px) saturate(.85);
-    -webkit-mask-image:linear-gradient(to top,#000 72%,transparent 100%);
-    mask-image:linear-gradient(to top,#000 72%,transparent 100%)}
-  /* Le dégradé couvre toute la photo pour que la lumière baisse doucement,
-     à la même hauteur pendant la préparation et la lecture du résumé. */
-  html:where(:not(.paysagelarge)) .card--img:is([data-ai="flux"],[data-ai="sum"]) .card__bg::after{
-    background:linear-gradient(to bottom,rgba(var(--bg-rgb),.14) 0%,rgba(var(--bg-rgb),.16) 19%,
-      rgba(var(--bg-rgb),.32) 34%,rgba(var(--bg-rgb),.60) 56%,rgba(var(--bg-rgb),.84) 79%,rgba(var(--bg-rgb),.97) 100%)}
-  .card--img:is([data-ai="flux"],[data-ai="sum"]) .card__body::before{display:none}
-  /* Le flou accompagne le paragraphe, avec des bords fondus dans la photo. */
-  html:where(:not(.paysagelarge)) .card--img .card__desc--ai:not(.card__desc--attente){position:relative}
-  html:where(:not(.paysagelarge)) .card--img .card__desc--ai:not(.card__desc--attente)::before{
+  /* Le flou accompagne l'extrait ou le résumé, avec des bords fondus dans la photo. */
+  html:where(:not(.paysagelarge)) .card--img .card__desc:not(.card__desc--attente){position:relative}
+  html:where(:not(.paysagelarge)) .card--img .card__desc:not(.card__desc--attente)::before{
     content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
     -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
     mask-image:linear-gradient(transparent,#000 min(32px,40%),#000 max(calc(100% - 18px),65%),transparent),
@@ -679,10 +656,7 @@
     transition:transform .32s ease,opacity .32s ease;
     pointer-events:none}   /* voir .top button ci-dessous : seuls SES boutons captent le clic */
   .top.top--away{transform:translateY(-115%);opacity:0;pointer-events:none}  /* masqué pendant le swipe */
-  /* Flou derrière la barre, MÊME recette que le bloc de texte d'une carte avec
-     image (.card--img .card__body::before) : un seul flou dans toute l'app,
-     posé de la même façon — calque absolu en z-index:-1, masqué en dégradé
-     pour se fondre au lieu de laisser une arête nette au bas de la barre.
+  /* Flou derrière la barre, masqué en dégradé pour se fondre au bas de la barre.
      Il traite ce que le seul dégradé sombre ne traitait pas : sur une carte à
      parts égales, la 1re ligne passe SOUS la barre (voir le commentaire de
      .pvrow), et son titre y restait lisible-mais-brouillon, mot à mot, à
@@ -1526,14 +1500,6 @@
     html.paysagelarge .card__bg::after{background:
       linear-gradient(to right,rgba(25,5,1,.97) 0%,rgba(25,5,1,.93) 32%,rgba(25,5,1,.6) 56%,rgba(25,5,1,.3) 76%,rgba(25,5,1,.52) 100%),
       linear-gradient(to top,rgba(25,5,1,.55) 0%,transparent 24%)}
-    /* Le flou LOCAL derrière le texte n'a plus lieu d'être : il est solidaire
-       du bloc, et un bloc désormais BORNÉ en largeur et en hauteur le
-       réduirait à un rectangle flou posé au milieu de l'image, avec une arête
-       nette à droite et en bas (son masque ne fond que vers le haut). Le
-       dégradé horizontal ci-dessus fait déjà tout le travail sous la colonne,
-       et les halos de lettres (.card--img .card__title/.card__desc) traitent
-       le reste. */
-    html.paysagelarge .card--img .card__body::before{display:none}
     /* Le ▶ d'une carte vidéo est centré sur la CARTE : avec le texte en
        colonne à gauche, il tombait pile dessus (mesuré : icône à 453 px, la
        colonne s'arrêtant à 547 px). Le padding le pousse dans la moitié
@@ -4175,7 +4141,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="361";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="362";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
