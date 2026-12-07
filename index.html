@@ -316,13 +316,15 @@
   html:where(:not(.paysagelarge)) .card--img:is([data-ai="flux"],[data-ai="sum"]) .card__bg::after{
     background:linear-gradient(to bottom,rgba(var(--bg-rgb),.14) 0%,rgba(var(--bg-rgb),.16) 19%,
       rgba(var(--bg-rgb),.32) 34%,rgba(var(--bg-rgb),.60) 56%,rgba(var(--bg-rgb),.84) 79%,rgba(var(--bg-rgb),.97) 100%)}
-  /* Le flou se fond sur le haut du bloc. Il calme les détails des photos
-     chargées sans ajouter une bande sombre au niveau de la source. */
-  html:where(:not(.paysagelarge)) .card--img:is([data-ai="flux"],[data-ai="sum"]) .card__body::before{
-    top:-64px;
+  .card--img:is([data-ai="flux"],[data-ai="sum"]) .card__body::before{display:none}
+  /* Le flou accompagne le paragraphe, avec des bords fondus dans la photo. */
+  html:where(:not(.paysagelarge)) .card--img .card__desc--ai:not(.card__desc--attente){position:relative}
+  html:where(:not(.paysagelarge)) .card--img .card__desc--ai:not(.card__desc--attente)::before{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
     -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
-    -webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.2) 45px,rgba(0,0,0,.8) 100px,#000 150px);
-    mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.2) 45px,rgba(0,0,0,.8) 100px,#000 150px)}
+    mask-image:linear-gradient(transparent,#000 min(32px,40%),#000 max(calc(100% - 18px),65%),transparent),
+      linear-gradient(to right,#000 calc(100% - 20px),transparent);
+    mask-composite:intersect}
   /* Halo autour des lettres : c'est lui qui traite les fonds CLAIRS. Un flou est
      un filtre passe-bas, il conserve la luminance moyenne — un ciel à 200 reste
      à 200 après flou. Le contraste doit donc venir du texte, pas de l'image. */
@@ -4173,7 +4175,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="360";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="361";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
