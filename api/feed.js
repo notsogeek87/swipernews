@@ -13,7 +13,8 @@ const publicDispatcher = new Agent({
   connect: {
     lookup(hostname, options, callback) {
       // Fournir au socket les adresses vérifiées, sans nouvelle résolution DNS.
-      dns.lookup(hostname, { ...options, all: true })
+      dns
+        .lookup(hostname, { ...options, all: true })
         .then(checkPublicAddresses)
         .then((addresses) => {
           if (options.all) callback(null, addresses);
@@ -103,7 +104,11 @@ const MAX_REDIRECTS = 5;
 async function safeFetch(url, init, maxRedirects = MAX_REDIRECTS) {
   let current = url;
   for (let hop = 0; ; hop++) {
-    const res = await fetch(current, { ...init, dispatcher: publicDispatcher, redirect: "manual" });
+    const res = await fetch(current, {
+      ...init,
+      dispatcher: publicDispatcher,
+      redirect: "manual",
+    });
     const loc = REDIRECT_STATUS.has(res.status) && res.headers.get("location");
     if (!loc) return { res, url: current };
     if (hop >= maxRedirects) throw new Error("Trop de redirections");
