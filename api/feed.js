@@ -7,6 +7,21 @@
 // taille lue pour ne pas saturer la fonction.
 const dns = require("dns").promises;
 const net = require("net");
+const { Agent } = require("undici");
+
+const publicDispatcher = new Agent({
+  connect: {
+    lookup(hostname, options, callback) {
+      // Fournir au socket les adresses vérifiées, sans nouvelle résolution DNS.
+      dns.lookup(hostname, { ...options, all: true })
+        .then(checkPublicAddresses)
+        .then((addresses) => {
+          if (options.all) callback(null, addresses);
+          else callback(null, addresses[0].address, addresses[0].family);
+        }, callback);
+    },
+  },
+});
 
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_BYTES = 5 * 1024 * 1024; // 5 Mo : un flux RSS légitime tient largement dedans
@@ -27,16 +42,18 @@ function isPrivateIp(ip) {
     return false;
   }
   if (v === 6) {
-    const s = ip.toLowerCase();
-    if (s === "::1" || s === "::") return true; // loopback / non spécifié
-    if (s.startsWith("fe80")) return true; // link-local
-    if (s.startsWith("fc") || s.startsWith("fd")) return true; // unique local
-    // IPv4 mappée (::ffff:a.b.c.d) : on retombe sur le test IPv4
-    const m = s.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (m) return isPrivateIp(m[1]);
-    return false;
+    // Exclut notamment les adresses locales et IPv4 mappées.
+    const first = Number.parseInt(ip.split(":")[0], 16);
+    return !(first >= 0x2000 && first <= 0x3fff) || first === 0x2002;
   }
-  return false;
+  return true;
+}
+
+function checkPublicAddresses(addresses) {
+  if (!addresses.length || addresses.some(({ address }) => isPrivateIp(address))) {
+    throw new Error("Hôte non autorisé");
+  }
+  return addresses;
 }
 
 // Valide l'URL demandée et vérifie que TOUTES ses adresses résolues sont
@@ -64,9 +81,7 @@ async function assertSafeUrl(raw) {
   } catch {
     throw new Error("Résolution DNS impossible");
   }
-  if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) {
-    throw new Error("Hôte non autorisé");
-  }
+  checkPublicAddresses(addrs);
   return u;
 }
 
@@ -88,7 +103,7 @@ const MAX_REDIRECTS = 5;
 async function safeFetch(url, init, maxRedirects = MAX_REDIRECTS) {
   let current = url;
   for (let hop = 0; ; hop++) {
-    const res = await fetch(current, { ...init, redirect: "manual" });
+    const res = await fetch(current, { ...init, dispatcher: publicDispatcher, redirect: "manual" });
     const loc = REDIRECT_STATUS.has(res.status) && res.headers.get("location");
     if (!loc) return { res, url: current };
     if (hop >= maxRedirects) throw new Error("Trop de redirections");

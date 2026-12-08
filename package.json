@@ -37,5 +37,8 @@
     "xcode": {
       "uuid": "^11.1.1"
     }
+  },
+  "dependencies": {
+    "undici": "^6.29.2"
   }
 }
