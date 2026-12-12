@@ -4141,7 +4141,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="362";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="363";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -4814,7 +4814,7 @@ async function dropBlocklist(){
 const CARD_AI_MODES=["off","wifi","on"];
 // Cache v2 : les résumés v1 (deux phrases, format du flash info) sont refaits au format carte.
 const LS_CARDAI="fluxswipe.cardai.v1",LS_CARDAI_CACHE="fluxswipe.cardai.cache.v2",LS_CARDAI_MES="fluxswipe.cardai.mesures.v1",LS_CARDAI_TAPS="fluxswipe.cardai.touchers.v1";
-const CARD_AI_DWELL_MS=1500,CARD_AI_AHEAD=1,CARD_AI_CACHE_MAX=150,CARD_AI_MES_MAX=40;
+const CARD_AI_DWELL_MS=1500,CARD_AI_AHEAD=1,CARD_AI_MODE_AHEAD=5,CARD_AI_CACHE_MAX=150,CARD_AI_MES_MAX=40;
 let cardAiPref=(()=>{try{const v=localStorage.getItem(LS_CARDAI);return CARD_AI_MODES.includes(v)?v:"off";}catch(e){return "off";}})();
 /* Même coupe que FlashSummarizer.completeSentences (natif) : le modèle dépasse souvent les
    deux phrases demandées et bute sur sa limite au milieu d'un mot. Appliquée aussi ici
@@ -4914,7 +4914,7 @@ function preparerLotArrierePlan(card){
     }
     const courante=carteResumable(card);
     if(courante&&(cardAiMode||cardAiFlux?.el===card))ajouter(courante);
-    for(let n=i+1,suivants=0;n<feedEl.children.length&&suivants<5;n++){
+    for(let n=i+1,suivants=0;n<feedEl.children.length&&suivants<CARD_AI_MODE_AHEAD;n++){
       const it=carteResumable(feedEl.children[n]);
       if(it&&ajouter(it))suivants++;
     }
@@ -4949,15 +4949,20 @@ async function preparerResumes(){
   if(cardAiPref==="wifi"&&!(etat.unmetered&&etat.charging))return;
   const i=currentIndex();
   if(i<0||feedEl.children[i]!==cardAiCarte||cardAiFlux)return;   // on a bougé (ou touché) entre-temps
-  // La SUIVANTE d'abord : c'est elle qu'on touchera bientôt. Puis la courante.
-  const suite=[];
-  // Mode résumé : DEUX cartes d'avance, la carte courante étant déjà prise en charge par
-  // appliquerMode (prête, en attente d'une préparation, ou écrite en direct).
-  const mode=modeResumeActif(),avance=mode?2:CARD_AI_AHEAD;
-  for(let k=i+1;k<feedEl.children.length&&k<=i+6&&suite.length<avance;k++){
-    const it=carteResumable(feedEl.children[k]);if(it)suite.push(it);
-  }
+  // En mode résumé, compter les travaux utiles (y compris ceux déjà lancés).
+  // Borner la recherche pour ne pas parcourir tout le fil si le cache est plein.
+  const mode=modeResumeActif(),avance=mode?CARD_AI_MODE_AHEAD:CARD_AI_AHEAD;
   const cur=carteResumable(feedEl.children[i]);
+  const suite=[],vus=new Set(cur?[newsKey(cur)]:[]);
+  for(let k=i+1;k<feedEl.children.length&&k<=i+(mode?12:6)&&suite.length<avance;k++){
+    const it=carteResumable(feedEl.children[k]);
+    if(!it)continue;
+    const cle=newsKey(it);
+    if(!cle||vus.has(cle))continue;
+    vus.add(cle);
+    if(mode&&(cardAiCache.has(cle)||cardAiEchecs.has(cle)||cardAiPrepEchecs.has(cle)))continue;
+    suite.push(it);
+  }
   const cibles=cur&&!mode?[...suite,cur]:suite;
   const garder=cibles.map(newsKey);if(cur)garder.push(newsKey(cur));   // jamais la préparation qu'attend la carte courante
   if(cardAiUtilise)try{await p.cardSummaryDrop({keep:garder});}catch(e){}
@@ -5099,6 +5104,12 @@ function resumeDansCarte(){
   if(el.dataset.ai==="echec"){noterDiag("diag.echec");return false;}
   setCardAiMode(true);noterDiag("diag.modeon");
   appliquerMode(el,true);
+  // Si le résumé est déjà prêt ou en préparation, aucune fin de direct
+  // ne relancera le minuteur de la carte immobile.
+  if(!cardAiFlux){
+    clearTimeout(cardAiT);
+    cardAiT=setTimeout(preparerResumes,400);
+  }
   return true;
 }
 /* Arrivée sur une carte en mode résumé (ou ✨ qui vient d'activer le mode). Une carte déjà
