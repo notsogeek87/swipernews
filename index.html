@@ -4141,7 +4141,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="363";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="364";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -4945,8 +4945,10 @@ async function preparerResumes(){
   const p=pontResume();
   if(!p||cardAiPref==="off"||ecouteActive||cardAiFlux||document.visibilityState!=="visible")return;
   const etat=await etatResume();
-  if(document.visibilityState!=="visible"||!etat||!(etat.engine&&etat.installed)||etat.powerSave)return;
-  if(cardAiPref==="wifi"&&!(etat.unmetered&&etat.charging))return;
+  if(document.visibilityState!=="visible"||!etat||!(etat.engine&&etat.installed))return;
+  // « Toujours » reste actif pendant la lecture. Le service Android respecte
+  // encore l'économiseur lorsque l'application passe en arrière-plan.
+  if(cardAiPref==="wifi"&&(etat.powerSave||!etat.unmetered||!etat.charging))return;
   const i=currentIndex();
   if(i<0||feedEl.children[i]!==cardAiCarte||cardAiFlux)return;   // on a bougé (ou touché) entre-temps
   // En mode résumé, compter les travaux utiles (y compris ceux déjà lancés).

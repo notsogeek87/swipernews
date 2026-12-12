@@ -5,7 +5,7 @@ const vm = require("node:vm");
 
 const html = fs.readFileSync("index.html", "utf8");
 
-test("activer le mode sur une carte en cache prépare la suite sans swipe", async () => {
+async function preparer(pref, powerSave) {
   const demandes = [];
   let minuteur;
   const children = [..."AABBCDEFGHIJK"];
@@ -16,7 +16,7 @@ test("activer le mode sur une carte en cache prépare la suite sans swipe", asyn
     carteResumable: (el) => el,
     newsKey: (it) => it,
     cardAiCarte: "A",
-    cardAiPref: "on",
+    cardAiPref: pref,
     cardAiMode: false,
     cardAiEtat: {},
     cardAiFlux: null,
@@ -25,7 +25,13 @@ test("activer le mode sur une carte en cache prépare la suite sans swipe", asyn
     ecouteActive: false,
     document: { visibilityState: "visible" },
     pontResume: () => ({}),
-    etatResume: async () => ({ engine: true, installed: true }),
+    etatResume: async () => ({
+      engine: true,
+      installed: true,
+      unmetered: true,
+      charging: true,
+      powerSave,
+    }),
     cardAiDispo: () => true,
     setCardAiMode: (on) => (ctx.cardAiMode = on),
     modeResumeActif: () => ctx.cardAiMode,
@@ -59,5 +65,15 @@ test("activer le mode sur une carte en cache prépare la suite sans swipe", asyn
     ctx
   );
   await minuteur();
-  assert.deepEqual(demandes, [..."FGHI"]);
+  return demandes;
+}
+
+test("activer le mode sur une carte en cache prépare la suite sans swipe", async () => {
+  assert.deepEqual(await preparer("on", false), [..."FGHI"]);
+});
+
+test("l’économiseur laisse Toujours actif pendant la lecture", async () => {
+  assert.deepEqual(await preparer("on", true), [..."FGHI"]);
+  assert.deepEqual(await preparer("wifi", true), []);
+  assert.deepEqual(await preparer("wifi", false), [..."FGHI"]);
 });
