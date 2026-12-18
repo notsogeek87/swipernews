@@ -249,15 +249,19 @@
     background-size:89px 97px,131px 113px,157px 137px}
 
   /* Carte vidéo. Le ▶ couvre TOUTE la carte pour que n'importe où sur l'image
-     lance la lecture, mais il reste en z-index 1 : .card__body est en 2 et plus
-     loin dans le DOM, donc la pastille « Lire la vidéo » et le titre gardent
+     lance la lecture, seule la zone tactile du symbole passe devant
+     .card__body (z-index 2). Ainsi la pastille « Lire la vidéo » et le titre gardent
      leur cible par-dessus — les trois lancent la MÊME lecture sur place, jamais
      une redirection. Le lecteur prend la même boîte que .card__bg. */
   .card__video{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1;background:#000}
-  .card__play{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;
+  .card__play{position:absolute;inset:0;display:grid;place-items:center;
     background:none;border:0;padding:0;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;
     transition:opacity .18s ease}
-  .card__play svg{width:76px;height:76px;filter:drop-shadow(0 2px 12px rgba(0,0,0,.65));transition:transform .12s}
+  /* Même cellule en portrait et paysage. Le disque transparent capte aussi
+     les clics dans les espaces vides du SVG, sans masquer le texte. */
+  .card__play::after,.card__play svg{grid-area:1/1;width:76px;height:76px}
+  .card__play::after{content:"";z-index:3;border-radius:50%}
+  .card__play svg{filter:drop-shadow(0 2px 12px rgba(0,0,0,.65));transition:transform .12s}
   .card__play:active svg{transform:scale(.92)}
   /* Pendant la lecture, la carte EST le lecteur : le bloc de texte s'efface
      plutôt que de manger le bas de l'image. Le rail de partage, lui, est en
@@ -4141,7 +4145,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="364";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="365";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à

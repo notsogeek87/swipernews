@@ -114,6 +114,7 @@ async function boot(opts = {}) {
   const kvBase = { "fluxswipe.changelog.seen.v1": "999999" };
   await page.addInitScript(
     (kv) => {
+      if (window !== window.top) return; // Ne pas initialiser le stockage des lecteurs intégrés.
       for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v);
     },
     Object.assign(kvBase, opts.storage || {})
@@ -2277,7 +2278,16 @@ const scenarios = {
 
     // Lancer la carte COURANTE (▶) SANS la swiper ne doit rien marquer de plus :
     // le lancement seul n'est plus une façon d'être « vue ».
-    await page.click(".card[data-vid]:nth-child(2) .card__play");
+    // Sur petit écran, le bloc de texte peut recouvrir le centre du ▶.
+    const carteVideo = page.locator(".card[data-vid]:nth-child(2)");
+    await carteVideo
+      .locator(".card__body")
+      .evaluate((el) => (el.style.minHeight = "65%"));
+    const icone = await carteVideo.locator(".card__play svg").boundingBox();
+    await page.mouse.click(icone.x + icone.width / 2, icone.y + icone.height / 2);
+    await carteVideo
+      .locator(".card__video")
+      .waitFor({ state: "attached", timeout: 3000 });
     await page.waitForTimeout(600);
     console.log(
       "après ▶ SANS swiper — mémorisées vues (attendu : toujours 1) :",
@@ -2311,7 +2321,7 @@ const scenarios = {
       await page.evaluate(() => seenNews.size)
     );
 
-    await page.click(".card[data-vid]:nth-child(3) .card__play");
+    await page.click(".card[data-vid]:nth-child(3) .card__titleplay");
     await page.waitForTimeout(400);
     // Un lot arrive en arrière-plan et s'INSÈRE devant la carte qui joue. Insérer
     // un frère ne touche pas au nœud de la carte : la lecture doit continuer —
