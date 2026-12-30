@@ -432,7 +432,7 @@
      d'état, elle, ne part jamais. */
   .card--eq .card__pv{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
     gap:clamp(4px,1vh,12px);padding-inline:clamp(6px,2.4vw,16px);
-    padding-block-start:calc(max(env(safe-area-inset-top),var(--systop,0px),var(--systop-min,0px)) + 6px);
+    padding-block-start:calc(max(env(safe-area-inset-top),var(--safe-area-inset-top,0px),var(--systop,0px),var(--systop-min,0px)) + 6px);
     padding-bottom:calc(6px + max(env(safe-area-inset-bottom),var(--sysbot,0px)));background:var(--bg)}
   /* .pvrow N'EST PAS un lien — seul .pvrow__title (voir plus bas) en est un.
      Deux essais précédents faisaient de la ligne ENTIÈRE (miniature comprise)
@@ -651,6 +651,11 @@
      Classe plutôt que media query : aucune règle CSS ne sait comparer deux
      hauteurs. */
   html.plein{--systop-min:34px}
+  /* Même fond derrière les icônes Android, y compris au-dessus des photos. */
+  html.barre-android body::before{
+    content:"";position:fixed;inset:0 0 auto;z-index:16;pointer-events:none;
+    height:max(env(safe-area-inset-top),var(--safe-area-inset-top,0px),var(--systop,0px));
+    background:var(--bg)}
   .top{position:fixed;top:0;left:0;right:0;z-index:15;padding:12px 16px 14px;
     padding-top:calc(12px + max(env(safe-area-inset-top),var(--systop,0px),var(--systop-min,0px)));
     display:flex;flex-direction:column;gap:11px;background:linear-gradient(rgba(var(--bg-rgb),.82),rgba(var(--bg-rgb),.5) 65%,transparent);
@@ -2442,6 +2447,13 @@ let appTheme=(()=>{try{const v=localStorage.getItem(LS_APPTHEME);return APP_THEM
 /* Le <meta name="theme-color"> (couleur de la barre d'état/l'UI du
    navigateur) est lu depuis --bg calculé plutôt que dupliqué en dur ici : la
    couleur exacte de chaque thème ne vit qu'à un seul endroit, le <style>. */
+function syncBarreEtat(){
+  const bars=window.Capacitor?.Plugins?.SystemBars;
+  if(!bars?.setStyle)return;
+  // Capacitor nomme le style selon le fond : DARK donne des icônes claires.
+  document.documentElement.classList.add("barre-android");
+  bars.setStyle({bar:"StatusBar",style:schemeIsLight()?"LIGHT":"DARK"}).catch(()=>{});
+}
 function applyAppTheme(){
   if(appTheme==="flamme")document.documentElement.removeAttribute("data-apptheme");
   else document.documentElement.dataset.apptheme=appTheme;
@@ -2450,6 +2462,7 @@ function applyAppTheme(){
   const meta=document.querySelector('meta[name="theme-color"]');
   const bg=getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
   if(meta&&bg)meta.setAttribute("content",bg);
+  syncBarreEtat();
 }
 applyAppTheme();
 /* En « auto », un changement du système (réglage manuel, coucher du soleil)
@@ -4142,7 +4155,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="367";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="368";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -5533,6 +5546,7 @@ function refreshIfStale(){
    `refreshIfStale()` en dernier : lui seul peut repeindre le fil, et les deux
    précédents doivent avoir posé leur état avant. */
 function onRetourPremierPlan(){
+  syncBarreEtat();
   syncEcouteService();
   bumpLaunchCount();
   if(!focusClavierDansBarre())hideTop();
