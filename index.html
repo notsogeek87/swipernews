@@ -1564,7 +1564,7 @@
   }
 </style>
 </head>
-<body>
+<body class="top-away">
 
 <div class="orientlock" role="alert">
   <span class="orientlock__ic" aria-hidden="true">📱</span>
@@ -1575,7 +1575,7 @@
 
 <div class="syncbar" id="syncbar" aria-hidden="true"></div>
 
-<header class="top">
+<header class="top top--away">
   <!-- Rangée 1 : la marque À GAUCHE, les boutons À DROITE. Le menu portait 4
        icônes (Articles en mémoire, Enregistrés, Actualiser, Réglages) posées
        à plat — une rangée qui grossissait à chaque nouvelle action de la
@@ -4145,7 +4145,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="365";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="366";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -5529,11 +5529,7 @@ function refreshIfStale(){
    chargement de la page n'y est jamais rejoué — d'où les trois choses à
    refaire ici :
    - compter l'ouverture (bumpLaunchCount), unité du report « Plus tard » ;
-   - rappeler la barre du haut et remettre son compte à rebours en attente
-     d'un geste (reprendreBarre). Sans ça, sa minuterie — qui continue de
-     courir pendant que l'app est masquée, Android suspendant volontiers le JS
-     d'une WebView invisible — se retrouvait expirée au retour et la barre
-     s'effaçait avant que quiconque ait pu la voir ;
+   - masquer la barre du haut jusqu'au prochain appui sur le fil ;
    - réévaluer le rappel de notifications (maybeShowNotifNudge), sans quoi un
      tap à côté — qui ne vaut pourtant pas réponse — le faisait disparaître
      pour toujours.
@@ -5542,8 +5538,8 @@ function refreshIfStale(){
 function onRetourPremierPlan(){
   syncEcouteService();
   bumpLaunchCount();
-  reprendreBarre();
-  reprendreVideo();   // après la barre : une vidéo relancée la masque (hideTop)
+  if(!focusClavierDansBarre())hideTop();
+  reprendreVideo();
   maybeShowNotifNudge();
   reprendreResumesCartes();
   refreshIfStale();
@@ -5577,7 +5573,7 @@ document.addEventListener("visibilitychange",()=>{
    l'Activity Android plutôt qu'à l'implémentation — parfois défaillante — de
    la Page Visibility API par le WebView. Redondant AVEC visibilitychange, pas
    à sa place : si les deux se déclenchent, loadFeeds() ignore le doublon via
-   loadSeq (et showTop() est sans effet à se répéter). Sur le web,
+   loadSeq (et hideTop() est sans effet à se répéter). Sur le web,
    window.Capacitor n'existe pas : ce bloc ne fait rien. */
 if(isNativeApp){
   const CapApp=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
@@ -8350,10 +8346,8 @@ addEventListener("blur",()=>{
   setTimeout(()=>{
     const a=document.activeElement;
     if(playingCard&&a&&a.classList&&a.classList.contains("card__video")&&playingCard.contains(a)){
-      // Ce toucher est un vrai geste, que les écouteurs de la page n'ont pas
-      // vu (il est parti dans l'iframe) : sans cela, gesteDepuisArrivee
-      // restait faux et la barre ne repartait plus jamais (voir onScrollFrame).
-      dernierGesteAt=Date.now();gesteDepuisArrivee=true;
+      // Le toucher dans l'iframe échappe aux écouteurs de la page.
+      dernierGesteAt=Date.now();
       apercuVideo();
     }
   },0);
@@ -8861,7 +8855,7 @@ function openShareMenu(it){
   };
 }
 
-/* Masquage auto du haut pendant le swipe ; réapparaît au tap ou après une pause */
+/* Barre masquée dès le premier rendu et au swipe, rappelée au tap. */
 const topEl=document.querySelector(".top");
 /* La barre du haut se masque au swipe et ne revient QUE sur un appui à
    l'écran — pas de réapparition automatique après un délai.
@@ -8885,7 +8879,7 @@ function typeBrand(){
   caret.className="caret";caret.setAttribute("aria-hidden","true");   // décoratif
   brandEl.appendChild(caret);
 }
-typeBrand();
+topEl.addEventListener("focusin",()=>{if(focusClavierDansBarre())showTop();});
 function showTop(){
   // La frappe ne se rejoue que si la barre REVENAIT vraiment : le moindre appui
   // sur le fil appelle showTop(), y compris barre déjà visible — sans ce test,
@@ -8930,17 +8924,7 @@ function hideTop(){clearTimeout(topAwayTimer);topEl.classList.add("top--away");d
    elle, ne s'attend pas : closeDialog réarme (voir sa dernière ligne), sinon
    une échéance reportée juste avant la fermeture emportait la barre dans la
    seconde qui suit, au lieu des 3 s pleines.
-   Une TROISIÈME situation reporte, constatée sur un vrai lancement à froid
-   (app tuée puis relancée, sans aucun panneau ouvert cette fois) :
-   `feedEl.children.length===0`, tant que pas une seule carte n'a encore été
-   peinte. Le tout premier armement ci-dessous part au chargement du script,
-   AVANT que la moindre source n'ait répondu — et un chargement à froid sans
-   cache (l'échéance NEWS_DEADLINE_HARD_MS, le scénario `lentnews` mesuré
-   jusqu'à 13,8 s) dépasse couramment les 3 s de TOP_AWAY_MS. Sans ce garde-
-   fou, la minuterie hideTop()ait la barre PENDANT que l'écran est encore vide
-   ou en chargement — avant que quiconque n'ait eu la moindre chance de la
-   voir — et la toute première carte apparaissait alors déjà sans marque, ni
-   filtres, ni bouton menu, comme si la barre n'avait jamais existé. */
+   Si le fil est encore vide, attendre la première carte. */
 /* Dernier CONTACT réel de l'utilisateur avec le fil (doigt, molette, clavier).
    Seul signal fiable pour distinguer un défilement voulu d'un défilement subi
    (reflow, insertion de cartes, re-calage du scroll-snap) — voir onScrollFrame,
@@ -8960,36 +8944,16 @@ for(const ev of ["pointerdown","touchstart","touchmove","wheel","keydown"]){
 const TOP_AWAY_MS=3000;
 let topAwayTimer=null;
 const focusClavierDansBarre=()=>{try{return !!topEl.querySelector(":focus-visible");}catch(_){return false;}};
-/* QUATRIÈME situation qui reporte l'échéance : on vient d'ARRIVER sur le fil
-   (lancement, ou retour au premier plan) et l'utilisateur n'a pas encore fait
-   le moindre geste dessus. Les 3 s se consommaient alors pendant qu'il se
-   repère, et la barre s'effaçait sous ses yeux — « j'ouvre, la barre se ferme
-   directement, j'ai juste le temps de la voir ». Le compte à rebours ne part
-   donc qu'au PREMIER défilement réel (voir onScrollFrame, seul endroit qui
-   lève ce drapeau) : à l'ouverture la barre attend, ensuite elle se comporte
-   exactement comme avant.
-   Levé par un vrai défilement SEULEMENT, jamais par un tap : showTop() est
-   appelé au moindre appui sur le fil, et y remettre le drapeau à faux
-   rendrait la barre définitivement collée à l'écran dès qu'on tape — le
-   défaut même que TOP_AWAY_MS corrigeait (voir plus haut). */
-let gesteDepuisArrivee=false;
+
 function armerRetraitBarre(){
   clearTimeout(topAwayTimer);
+  if(topEl.classList.contains("top--away"))return;
   topAwayTimer=setTimeout(()=>{
-    if(topEl.inert||focusClavierDansBarre()||!feedEl.children.length||!gesteDepuisArrivee){armerRetraitBarre();return;}
+    if(topEl.inert||focusClavierDansBarre()||!feedEl.children.length){armerRetraitBarre();return;}
     hideTop();
   },TOP_AWAY_MS);
 }
-/* Arrivée sur le fil : la barre est rappelée ET son compte à rebours remis en
-   attente d'un premier geste (voir gesteDepuisArrivee). Point d'entrée unique
-   des trois signaux de reprise — visibilitychange, @capacitor/app, et
-   onResume() natif (voir RESUME_JS dans MainActivity) : eux doivent repartir
-   de cet état neuf, contrairement à showTop() tout court, que le moindre tap
-   déclenche déjà. */
-function reprendreBarre(){gesteDepuisArrivee=false;showTop();}
-/* La barre est visible au lancement (aucune classe .top--away dans le HTML) :
-   ce premier armement la fera partir 3 s après le premier défilement. */
-armerRetraitBarre();
+
 /* Le traitement du scroll est groupé dans un requestAnimationFrame : il lit la
    géométrie (dont scrollHeight, coûteux sur un fil de cartes plein écran) puis
    écrit des styles. En le faisant à chaque événement, on alternait lectures et
@@ -9036,11 +9000,9 @@ function onScrollFrame(){
   /* `playingCard` : un swipe commencé SUR une vidéo en lecture part dans
      l'iframe (autre origine), dont aucun pointerdown/touchstart ne remonte
      jusqu'ici — gesteRecent() restait faux. Avec la lecture auto à 0 s, où
-     chaque carte joue, plus AUCUN swipe ne comptait : après un retour au
-     premier plan (reprendreBarre), la barre ne repartait plus jamais. Un
-     défilement pendant une lecture est donc pris pour un geste : au pire, un
-     reflow masque une barre qui n'a rien à faire par-dessus une vidéo. */
-  if(Math.abs(top-lastScrollY)>4&&(gesteRecent()||playingCard)){gesteDepuisArrivee=true;hideTop();}
+     chaque carte joue. Un défilement pendant une lecture compte donc
+     comme geste, même si un reflow peut aussi masquer la barre. */
+  if(Math.abs(top-lastScrollY)>4&&(gesteRecent()||playingCard)){hideTop();}
   lastScrollY=top;
   // L'utilisateur a franchi au moins une carte avant la reprise → on l'annule
   if(resumePending&&top>h*0.5)resumePending=false;

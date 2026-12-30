@@ -628,10 +628,9 @@ hors du dépôt, jamais dans `package.json`.
   l'arrêtait — une vidéo sur deux restait sur sa vignette (mesuré).
   L'iframe n'expose aucun clic : un toucher se voit seulement à la perte de
   focus de la page (`blur`, activeElement = l'iframe), qui ouvre l'aperçu
-  (barre, chaîne, date, rail) et COMPTE COMME UN GESTE (`gesteDepuisArrivee`),
-  de même qu'un défilement pendant une lecture (`onScrollFrame`) — sinon,
-  après un retour au premier plan, la barre ne repartait plus jamais. Le
-  focus est ensuite rendu à un élément de la PAGE (puits invisible), et un
+  (barre, chaîne, date, rail). Un défilement pendant la lecture masque la
+  barre même si le geste démarre dans la vidéo. Le focus est ensuite rendu
+  à un élément de la PAGE (puits invisible), et un
   filet le reprend chaque seconde hors aperçu : `iframe.blur()`/
   `window.focus()` seuls ne suffisent pas dans la WebView, et sans focus côté
   page plus aucun toucher ne déclenche d'aperçu.
