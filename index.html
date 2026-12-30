@@ -187,7 +187,6 @@
   /* Ce qui reste codé en dur et ne suit pas les variables. Le rail flotte sur
      des photos ET sur des cartes claires : un verre sombre lui donne un support
      lisible dans les deux cas. */
-  :root[data-scheme="light"] .pvrow{border-bottom-color:rgba(0,0,0,.08)}
   :root[data-scheme="light"] .rail button{background:rgba(var(--bg-rgb),.55)}
   :root[data-scheme="light"] .feedrow .del--confirm,
   :root[data-scheme="light"] .savedrow__del--confirm,
@@ -432,7 +431,9 @@
      masque et reste réparable par son propre filet (armerRetraitBarre), la barre
      d'état, elle, ne part jamais. */
   .card--eq .card__pv{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
-    padding-top:max(env(safe-area-inset-top),var(--systop,0px),var(--systop-min,0px))}
+    gap:clamp(4px,1vh,12px);padding-inline:clamp(6px,2.4vw,16px);
+    padding-block-start:calc(max(env(safe-area-inset-top),var(--systop,0px),var(--systop-min,0px)) + 6px);
+    padding-bottom:calc(6px + max(env(safe-area-inset-bottom),var(--sysbot,0px)));background:var(--bg)}
   /* .pvrow N'EST PAS un lien — seul .pvrow__title (voir plus bas) en est un.
      Deux essais précédents faisaient de la ligne ENTIÈRE (miniature comprise)
      un <a> plein format : plus rien, nulle part sur une carte à parts égales,
@@ -459,24 +460,11 @@
      armerRetraitBarre) ; et tant qu'elle est là, son flou (voir .top::before)
      traite le texte qu'elle recouvre comme une texture plutôt que comme des
      mots à moitié lisibles. */
-  .pvrow{position:relative;flex:1 1 0;min-height:0;display:flex;align-items:center;
-    gap:14px;padding:10px 18px;background:var(--surface);
-    border-bottom:1px solid rgba(255,255,255,.08)}
-  .pvrow:last-child{border-bottom:0}
-  /* Ligne Wikipédia (voir pvRowHTML) : liseré latéral + fond en dégradé
-     doux, jamais un encadré plein — un plein cadre sur 4 côtés, essayé
-     d'abord, coupait trop sec dans une liste dense de lignes déjà cerclées
-     par leur propre séparateur (border-bottom juste au-dessus). Une barre
-     d'accent à gauche (motif « callout », déjà lisible en un coup d'œil
-     sans cerner toute la ligne) + un lavis très doux qui s'estompe vers la
-     droite suffisent à distinguer la ligne sans durcir le rendu.
-     box-shadow/background, jamais border/margin réels : ils s'ajouteraient
-     à la boîte et grignoteraient la part de hauteur des AUTRES lignes du
-     groupe (flex:1 1 0 répartit l'espace restant APRÈS bordures/marges),
-     cassant l'invariant « parts rigoureusement égales ». --redline-rgb (et
-     son pendant par thème, voir :root) porte déjà le triplet R,G,B pour ce
-     genre de dégradé à opacité partielle — même mécanique que .prefrow/
-     .secttl, jamais une couleur nouvelle. */
+  @font-face{font-family:SourceSerif;src:url("fonts/SourceSerif4Display-Semibold.woff2") format("woff2");font-weight:600;font-display:swap}
+  /* Chaque article adapte son contenu à sa hauteur réelle, insets déduits. */
+  .pvrow{container-type:size;flex:1 1 0;min-height:0;display:grid;align-items:center;
+    padding-inline:clamp(10px,3.5vw,24px);overflow:hidden;border-radius:16px;
+    background:var(--surface);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 8%,transparent)}
   .pvrow--wiki{
     background:linear-gradient(100deg,rgba(var(--redline-rgb),.16),rgba(var(--redline-rgb),.03) 65%),var(--surface);
     box-shadow:inset 3px 0 0 var(--flare);
@@ -487,54 +475,63 @@
      (« je le vois qu'après avoir déjà lu deux lignes »). */
   .pvrow--wiki .pvrow__source{display:inline-flex;align-items:center;gap:4px}
   .pvrow--wiki .pvrow__source svg{width:11px;height:11px;flex:0 0 auto}
-  /* Miniature à taille FIXE (jamais étirée sur la hauteur de la ligne, très
-     variable selon cardsPerSwipe — de ~150px à 5 articles à ~450px à 2) :
-     un format carré souple (clamp) plutôt qu'un ancien essai en bande
-     verticale sur toute la hauteur, qui donnait un rognage à l'emporte-pièce
-     sur une vignette 16:9 (une image large compressée dans une colonne
-     étroite et haute grossit son centre au lieu de simplement la montrer). */
-  .pvrow__thumb{position:relative;flex:0 0 auto;width:clamp(56px,18vw,84px);
-    aspect-ratio:1/1;border-radius:var(--radius-sm);overflow:hidden;background:var(--bg);
-    display:flex;align-items:center;justify-content:center;color:var(--ash)}
-  .pvrow__thumb svg{width:28px;height:28px;opacity:.6}
-  .pvrow__thumb img{width:100%;height:100%;object-fit:cover;display:block}
-  .pvrow__body{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:5px}
-  .pvrow__source{font-family:var(--font-mono);font-size:11px;letter-spacing:-.03em;
-    text-transform:uppercase;color:var(--flare);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  /* Enregistrer/partager PAR LIGNE (voir pvRowHTML) : le rail agit sur « la »
-     carte courante, qui n'existe plus ici (updateRail le masque exprès sur une
-     carte à parts égales — aucun des N articles n'étant plus « celui-ci » que
-     les autres, voir son commentaire). Posées dans l'EN-TÊTE de chaque ligne,
-     jamais en dessous : ça ne consomme aucune hauteur supplémentaire, alors
-     qu'à cardsPerSwipe élevé une ligne peut faire moins de 150px — un rail à
-     la .card__open grignoterait une part disproportionnée de chacune. */
-  .pvrow__head{display:flex;align-items:center;gap:8px}
-  .pvrow__head .pvrow__source{flex:1 1 auto;min-width:0}
-  .pvrow__actions{display:flex;gap:2px;flex:0 0 auto}
-  .pvact{background:none;border:none;color:var(--ash);cursor:pointer;padding:5px;
-    display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
-  .pvact svg{width:15px;height:15px;display:block}
-  .pvact:active{transform:scale(.85)}
-  /* Même logique que .rail button.on : l'icône PLEINE (ICON_SAVED) porte déjà
-     le signal, la couleur ne fait que l'appuyer. */
+  .pvrow__body{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+    width:100%;min-width:0;margin:auto;gap:6px 12px}
+  .pvrow__body:not(:has(.pvrow__thumb)){grid-template-columns:1fr}
+  .pvrow__head{grid-column:1/-1;display:flex;align-items:center;gap:7px;min-width:0}
+  .pvrow__source{color:var(--flare);font-size:12px;font-weight:700;letter-spacing:.025em;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pvrow__meta{color:var(--ash);font-size:12px;white-space:nowrap}
+  .pvrow__meta::before{content:"·";margin-right:7px}
+  .pvrow__actions{margin-left:auto;display:flex;flex:none;margin-right:-6px}
+  .pvact{display:grid;place-items:center;width:40px;height:40px;background:none;border:0;
+    color:var(--ash);cursor:pointer;border-radius:50%;-webkit-tap-highlight-color:transparent}
+  .pvact svg{width:18px;height:18px}
+  .pvact:active{background:var(--molten);transform:scale(.92)}
   .pvact.on{color:var(--flare)}
-  /* Le lien ne doit pas RESSEMBLER à un lien, même règle que .card__title —
-     seul l'appui (:active) signale qu'il est actionnable. */
-  .pvrow__title{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
-    font-size:15px;line-height:1.3;font-weight:600;color:var(--ink);text-decoration:none;
-    -webkit-tap-highlight-color:transparent}
-  /* Résumé : TOUJOURS affiché quand l'article en a un (voir pvRowHTML), sur
-     autant de lignes que la hauteur de ligne peut raisonnablement en offrir
-     — 2 par défaut (n>=4, lignes déjà courtes), étendu à 3 ou 4 par les
-     modificateurs ci-dessous (n===3, n<=2). Un article sans résumé assez
-     long ne remplit simplement pas les lignes réservées, .pvrow{overflow:
-     hidden} restant le filet si jamais le texte dépassait quand même. */
-  .pvrow__desc{font-size:13px;line-height:1.4;color:var(--ink);opacity:.7;margin-top:1px;
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .pvrow__desc--lines-3{-webkit-line-clamp:3}
-  .pvrow__desc--lines-4{-webkit-line-clamp:4}
-  .pvrow__meta{font-size:11.5px;color:var(--ash);margin-top:1px}
+  .pvrow__thumb{grid-column:2;grid-row:2/4;width:clamp(80px,31cqw,172px);aspect-ratio:1;
+    border-radius:12px;overflow:hidden;background:var(--molten)}
+  .pvrow__thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .pvrow__title,.pvrow__desc{grid-column:1;display:-webkit-box;-webkit-box-orient:vertical;
+    overflow:hidden;overflow-wrap:anywhere;color:var(--ink);margin:0}
+  .pvrow__title{align-self:end;font:600 clamp(19px,5.6cqw,26px)/1.1 SourceSerif,Georgia,serif;
+    -webkit-line-clamp:3;text-decoration:none;text-wrap:pretty}
   .pvrow__title:active{opacity:.65}
+  .pvrow__desc{align-self:start;font-size:14px;line-height:1.35;color:var(--ash);-webkit-line-clamp:3}
+  @container (height >= 254px){
+    .pvrow__body{row-gap:10px}
+    .pvrow__title{-webkit-line-clamp:4}
+    .pvrow__desc{-webkit-line-clamp:4}
+  }
+  @container (height >= 345px) and (width < 560px){
+    .pvrow__thumb{grid-column:1/-1;grid-row:2;width:100%;height:min(38cqh,220px);aspect-ratio:auto}
+    .pvrow__title{-webkit-line-clamp:3;font-size:23px}
+    .pvrow__body:has(.pvrow__thumb) .pvrow__desc{-webkit-line-clamp:2}
+  }
+  @container (height < 214px){
+    .pvrow__title{font-size:19px}
+    .pvrow__desc{-webkit-line-clamp:2;font-size:13px}
+    .pvrow__thumb{width:min(30cqw,56cqh)}
+  }
+  @container (height < 164px){
+    .pvrow__body{row-gap:3px}
+    .pvrow__title{font:700 15px/1.2 var(--font-sans)}
+    .pvrow__desc{-webkit-line-clamp:1}
+    .pvact{width:36px;height:36px}
+  }
+  @container (height < 120px){
+    .pvrow__desc{display:none}
+    .pvrow__title{-webkit-line-clamp:2}
+    .pvrow__thumb{grid-row:2;width:38px}
+  }
+  @container (height < 82px){
+    .pvrow__thumb,.pvrow__meta{display:none}
+    .pvrow__body{display:flex;gap:6px}
+    .pvrow__head{display:contents}
+    .pvrow__source{max-width:18%;font-size:10px}
+    .pvrow__actions{order:1}
+    .pvrow__title{font-size:13px;flex:1}
+  }
 
   /* Rail UNIQUE en position:fixed, hors des cartes. Auparavant chaque carte
      portait son propre rail avec backdrop-filter:blur(12px) — l'un des effets
@@ -4145,7 +4142,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="366";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="367";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -7771,7 +7768,7 @@ function applyGroup(el,grp){
   if(wasEq&&el.dataset.pvsig===sig)return;   // rien n'a changé : on ne touche à rien
   el.dataset.pvsig=sig;
   if(wasEq){
-    el.querySelector(".card__pv").innerHTML=grp.map(it=>pvRowHTML(it,grp.length)).join("");
+    el.querySelector(".card__pv").innerHTML=grp.map(it=>pvRowHTML(it)).join("");
   }else{
     const fresh=parseCardEl(eqCardHTML(grp,id));
     swapCardContent(el,fresh);
@@ -7807,7 +7804,7 @@ function swapCardContent(el,fresh){
    pour le pendant côté état). */
 function eqCardHTML(grp,id){
   return `<article class="card card--eq" data-id="${id}">
-    <div class="card__pv">${grp.map(it=>pvRowHTML(it,grp.length)).join("")}</div>
+    <div class="card__pv">${grp.map(it=>pvRowHTML(it)).join("")}</div>
   </article>`;
 }
 /* Ligne d'un article au sein d'une carte à parts égales (cardsPerSwipe>1) :
@@ -7818,25 +7815,14 @@ function eqCardHTML(grp,id){
    l'ouvrir, comme une ligne d'« Articles en mémoire » (histRowHTML) mais
    posée dans le fil et dimensionnée pour occuper sa part égale de l'écran
    (voir CSS .pvrow). SEUL le titre est un lien (voir le commentaire CSS de
-   .pvrow) : la miniature, elle, est délibérément inerte. Sans image, elle
-   reprend l'icône « lire » (ICON_READ) plutôt qu'un vide.
-   `n` (taille du groupe) ne décide plus SI le résumé s'affiche (toujours,
-   quand l'article en a un) mais sur COMBIEN de lignes : la hauteur RÉELLE
-   d'une ligne n'est pas connue à ce stade (elle dépend du CSS), donc le
-   seuil se fait sur `n` plutôt que sur une mesure — 2 lignes par défaut
-   (n>=4, lignes déjà courtes), 3 à n===3, 4 à n<=2 (lignes hautes, largement
-   de quoi montrer un vrai début de résumé sans que ce soit envahissant). */
-function pvRowHTML(it,n){
+   .pvrow) : la miniature, elle, est délibérément inerte. La hauteur disponible détermine
+   le nombre de lignes via les requêtes de conteneur. */
+function pvRowHTML(it){
   const img=safeImg(it.img,location.href);
   const link=it.link?safeLink(it.link,location.href):"";
   const titleTag=link?"a":"span";
   const titleAttrs=link?` data-pv data-open href="${escAttr(link)}" target="_blank" rel="noopener"`:` data-pv`;
-  // Résumé : toujours affiché quand l'article en a un, sur un nombre de
-  // lignes croissant quand la ligne est plus haute (voir CSS) —
-  // .pvrow{overflow:hidden} coupe de toute façon ce qui déborderait, mais
-  // tronquer au bon nombre de lignes évite une coupure en plein mot.
-  const descMod=n<=2?" pvrow__desc--lines-4":n===3?" pvrow__desc--lines-3":"";
-  const descHTML=it.desc?`<p class="pvrow__desc${descMod}">${esc(it.desc)}</p>`:"";
+  const descHTML=it.desc?`<p class="pvrow__desc">${esc(it.desc)}</p>`:"";
   const metaHTML=it.date?`<span class="pvrow__meta">${relTime(it.date)}</span>`:"";
   // Ligne Wikipédia au sein d'un groupe d'actus : accent latéral + dégradé
   // (voir CSS .pvrow--wiki) et l'icône « discover » de la carte héros
@@ -7854,17 +7840,17 @@ function pvRowHTML(it,n){
   const saveOn=isSaved(it);
   const saveT=saveOn?T("rail.save.titleOn"):T("rail.save.titleOff");
   return `<div class="pvrow${wikiMod}">
-    <div class="pvrow__thumb">${img?`<img src="${escAttr(img)}" alt="" loading="lazy">`:ICON_READ}</div>
     <div class="pvrow__body">
       <div class="pvrow__head">
-        <span class="pvrow__source">${sourceIcon}${esc(it.source)}</span>
+        <span class="pvrow__source">${sourceIcon}${esc(it.source)}</span>${metaHTML}
         <span class="pvrow__actions">
           <button type="button" class="pvact${saveOn?" on":""}" data-pvsave="${key}" aria-label="${escAttr(saveT)}" title="${escAttr(saveT)}">${saveOn?ICON_SAVED:ICON_SAVE}</button>
           <button type="button" class="pvact" data-pvshare="${key}" aria-label="${escAttr(T("rail.share.aria"))}" title="${escAttr(T("rail.share.title"))}">${ICON_SHARE}</button>
         </span>
       </div>
       <${titleTag} class="pvrow__title"${titleAttrs}>${esc(it.title)}</${titleTag}>
-      ${descHTML}${metaHTML}
+      ${descHTML}
+      ${img?`<div class="pvrow__thumb"><img src="${escAttr(img)}" alt="" loading="lazy"></div>`:""}
     </div>
   </div>`;
 }

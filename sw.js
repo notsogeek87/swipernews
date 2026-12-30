@@ -19,16 +19,16 @@
 //
 // À CHAQUE modification de index.html ou de src/*.js : incrémenter APP_VERSION
 // dans index.html ET CACHE ci-dessous (garder les deux numéros alignés).
-const CACHE = "flux-v366";
+const CACHE = "flux-v367";
 
 // Mis en cache à l'installation : uniquement ce qui ne dépend pas de la version.
 // Les logos portent `?v=` comme les modules `src/*.js` : `/logo-*.png` est
 // servi en Cache-Control immutable un an (vercel.json), donc un changement de
 // contenu à URL identique resterait invisible en cache HTTP jusqu'à expiration
 // — même après un bump de CACHE ci-dessus, qui ne purge que le cache du SW.
-// Plus de polices ici : l'app est passée aux polices système (v52), donc
-// plus aucun fichier fonts/*.woff2 n'est chargé.
+// Titres du mode multi-articles, disponibles hors ligne.
 const SHELL = [
+  "./fonts/SourceSerif4Display-Semibold.woff2",
   "./logo-192.png?v=42",
   "./logo-512.png?v=42",
   "./logo-maskable-512.png?v=42",
