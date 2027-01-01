@@ -195,6 +195,48 @@ ${Array.from({ length: 8 }, (_, i) => {
 </feed>`;
 
 const scenarios = {
+  async filcourt() {
+    // Douze actus dont dix lues récemment, aucune dose de Wikipédia.
+    const { browser, page, errors } = await boot({
+      storage: {
+        ...READY,
+        "fluxswipe.cardspercard.v1": "3",
+        "fluxswipe.mix.v1": "0",
+        "fluxswipe.seennews.v1": JSON.stringify(
+          Array.from({ length: 10 }, (_, i) => ["ex.test/a" + (i + 2), Date.now()])
+        ),
+      },
+    });
+    try {
+      await page.goto(URL_APP);
+      await page.waitForFunction(() => newsSettled && items.length);
+      const assert = require("node:assert/strict");
+      assert.deepEqual(await page.evaluate(() => items.slice(0, 2).map((i) => i.title)), [
+        "Actu 0",
+        "Actu 1",
+      ]);
+      for (const n of [3, 1]) {
+        await page.evaluate((n) => setCardsPerSwipe(n), n);
+        await page.waitForTimeout(250);
+        await page.evaluate(() => {
+          feedEl.scrollTop = feedEl.clientHeight;
+        });
+        await page.waitForTimeout(500);
+        assert.equal(
+          await page.evaluate(() => feedEl.scrollTop === feedEl.clientHeight),
+          true
+        );
+        assert.equal(await page.evaluate(() => learnItems.length), 0);
+      }
+      assert.deepEqual(
+        errors.filter((e) => e.startsWith("PAGEERROR")),
+        []
+      );
+    } finally {
+      await browser.close();
+    }
+  },
+
   // 1. Premier lancement, réseau nominal
   async firstrun() {
     const { browser, page, errors } = await boot();

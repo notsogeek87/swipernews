@@ -4171,7 +4171,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="371";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="372";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -6790,7 +6790,7 @@ async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0){
     queues.push(...shuffle(queues.splice(1)));
     return roundRobin(queues,[],CONFIG.MAX_NEWS);
   }
-  function rebuild(top){
+  function rebuild(top,cloture){
     /* Ordre d'itération STABLE : celui de `active`, jamais celui des réponses.
        dedupNews garde la PREMIÈRE occurrence et fusionne les suivantes dedans,
        donc l'ordre d'arrivée décidait à quelle source était attribué un article
@@ -6838,6 +6838,19 @@ async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0){
     const groupes=itemTime(vids[0])>itemTime(arts[0])?[vids,arts]:[arts,vids];
     newsItems=roundRobin(groupes,[],CONFIG.MAX_NEWS);
     remix(!top);
+    // Le délai de relecture peut ne laisser que deux nouveautés sur une
+    // seule carte. Attendre la dernière réponse avant de compléter le fil.
+    // Les nouveautés restent devant, puis les lectures les plus anciennes.
+    if(cloture&&hideSeen&&items.length<=Math.max(2,cardsPerSwipe)&&newsItems.length<CONFIG.MAX_NEWS){
+      const presents=new Set([...newsItems,...items].map(seenKey));
+      const suite=all.filter(it=>natureOk(it)&&!estMasque(it)&&newsSeen(it)&&!presents.has(seenKey(it)))
+        .sort((a,b)=>newsSeenAt(a)-newsSeenAt(b)||itemTime(b)-itemTime(a));
+      const manque=Math.max(4,2*cardsPerSwipe)-items.length;
+      if(suite.length){
+        newsItems.push(...suite.slice(0,Math.min(manque,CONFIG.MAX_NEWS-newsItems.length)));
+        remix(!top);
+      }
+    }
   }
 
   /* Repeinture GROUPÉE. Repeindre à chaque source qui répond donnait, avec 40
@@ -6870,7 +6883,7 @@ async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0){
          réel, pas à la programmation : c'est la moitié qui repeint la première
          qui l'obtient. */
       const enTete=top&&teteAPrendre(my,true);   // prioritaire : la tête est réservée aux actus
-      rebuild(top);render(enTete);hideStates();feedKeyShown=key;
+      rebuild(top,cloture);render(enTete);hideStates();feedKeyShown=key;
       // Repeinture finale seule (`cloture`) : cacheSave() lit `items`, que
       // rebuild() vient tout juste de recalculer ci-dessus — l'appeler depuis
       // finish() AVANT que ce bloc ne s'exécute (un doigt posé sur le fil le
@@ -9033,9 +9046,9 @@ function onScrollFrame(){
   // lecture de géométrie — le calculer à chaque frame, y compris pendant qu'un
   // lot est déjà en route, ne servait qu'à forcer un reflow de plus juste après
   // les écritures de style d'updateRail().
-  if(loadingMore||!items.length||nature!=="tout")return;   // hors « Tout », Wikipédia est écartée : rien à charger
+  if(loadingMore||!items.length||!mixLevel().learn)return;   // Aucun appoint Wikipédia en actus seules.
   const nearEnd=top+h*3>=feedEl.scrollHeight;
-  const lowOnLearn=learnMoreVide<LEARN_MORE_VIDE_MAX&&!!mixLevel().learn&&learnCardsAhead(itemIndexOfCard(idx))<10;
+  const lowOnLearn=learnMoreVide<LEARN_MORE_VIDE_MAX&&learnCardsAhead(itemIndexOfCard(idx))<10;
   if(nearEnd||lowOnLearn)loadMore();
 }
 feedEl.addEventListener("scroll",()=>{
