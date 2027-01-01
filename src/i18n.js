@@ -490,6 +490,9 @@
       "apptheme.opt.flamme": "Flamme",
       "apptheme.opt.bleu": "Bleuté",
       "apptheme.opt.sobre": "Sobre",
+      "apptheme.desc.sauge":
+        "Vert sauge et bordeaux en clair, vert forêt et rose en sombre.",
+      "apptheme.opt.sauge": "Sauge",
       "apptheme.opt.noel": "Noël",
 
       "sheet.mix.title": "🎚️ Dose d'apprentissage",
@@ -1278,6 +1281,9 @@
       "apptheme.opt.flamme": "Flamme",
       "apptheme.opt.bleu": "Blue",
       "apptheme.opt.sobre": "Plain",
+      "apptheme.desc.sauge":
+        "Sage and burgundy in light mode, forest green and pink in dark mode.",
+      "apptheme.opt.sauge": "Sage",
       "apptheme.opt.noel": "Christmas",
 
       "sheet.mix.title": "🎚️ Learning dose",

@@ -106,7 +106,7 @@
     --redline-rgb:67,69,77;--blush-rgb:195,204,214;--bg-rgb:21,22,26;
     --shadow-ember:inset 0 0 20px rgba(51,53,60,.6);
   }
-  :root[data-apptheme="noel"]{
+  :root:is([data-apptheme="noel"],[data-apptheme="sauge"]){
     --bg:#0b2018;--surface:#133126;--molten:#20503d;--redline:#44765d;
     --flare:#ff9c9f;--blush:#f4d399;--ink:#fff9ec;--ash:#bacec0;
     --redline-rgb:68,118,93;--blush-rgb:244,211,153;--bg-rgb:11,32,24;
@@ -138,7 +138,7 @@
     --redline-rgb:191,195,203;--blush-rgb:47,58,71;--bg-rgb:244,245,247;
     --shadow-ember:inset 0 0 20px rgba(211,214,220,.8);
   }
-  :root[data-scheme="light"][data-apptheme="noel"]{
+  :root[data-scheme="light"]:is([data-apptheme="noel"],[data-apptheme="sauge"]){
     --bg:#f6f8ee;--surface:#e5eedf;--molten:#c9deca;--redline:#a1bca5;
     --flare:#97253b;--blush:#745017;--ink:#16271d;--ash:#435d4e;
     --redline-rgb:161,188,165;--blush-rgb:116,80,23;--bg-rgb:246,248,238;
@@ -176,9 +176,9 @@
     --redline-rgb:67,69,77;--blush-rgb:195,204,214;--bg-rgb:21,22,26;
     --shadow-ember:inset 0 0 20px rgba(51,53,60,.6);
   }
-  :root[data-scheme="light"][data-apptheme="noel"] .card--img,
-  :root[data-scheme="light"][data-apptheme="noel"] .top,
-  :root[data-scheme="light"][data-apptheme="noel"] .rail{
+  :root[data-scheme="light"]:is([data-apptheme="noel"],[data-apptheme="sauge"]) .card--img,
+  :root[data-scheme="light"]:is([data-apptheme="noel"],[data-apptheme="sauge"]) .top,
+  :root[data-scheme="light"]:is([data-apptheme="noel"],[data-apptheme="sauge"]) .rail{
     --bg:#0b2018;--surface:#133126;--molten:#20503d;--redline:#44765d;
     --flare:#ff9c9f;--blush:#f4d399;--ink:#fff9ec;--ash:#bacec0;
     --redline-rgb:68,118,93;--blush-rgb:244,211,153;--bg-rgb:11,32,24;
@@ -406,7 +406,7 @@
   /* La une et les brèves se partagent la hauteur disponible après les insets. */
   .card--eq{overflow:hidden}
   .card--eq .card__pv{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
-    gap:clamp(4px,1vh,12px);padding-inline:clamp(6px,2.4vw,16px);
+    gap:6px;padding-inline:clamp(6px,2.4vw,16px);
     padding-block-start:calc(max(env(safe-area-inset-top),var(--safe-area-inset-top,0px),var(--systop,0px),var(--systop-min,0px)) + 6px);
     padding-bottom:calc(6px + max(env(safe-area-inset-bottom),var(--sysbot,0px)));background:var(--bg)}
   /* .pvrow N'EST PAS un lien — seul .pvrow__title (voir plus bas) en est un.
@@ -439,7 +439,7 @@
   /* Chaque article adapte son contenu à sa hauteur réelle, insets déduits. */
   .pvrow{container-type:size;flex:1 1 0;min-height:0;display:grid;align-items:center;
     padding-inline:clamp(10px,3.5vw,24px);overflow:hidden;border-radius:16px;
-    background:var(--surface);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 8%,transparent)}
+    background:var(--surface)}
   .pvrow--wiki{
     background:linear-gradient(100deg,rgba(var(--redline-rgb),.16),rgba(var(--redline-rgb),.03) 65%),var(--surface);
     box-shadow:inset 3px 0 0 var(--flare);
@@ -507,11 +507,10 @@
     .pvrow__title{font-size:13px;flex:1}
   }
   /* La une rétrécit à mesure que le nombre de brèves augmente. */
-  .card__pv>.pvrow{background:transparent;box-shadow:none;border-radius:0}
-  .card__pv>.pvrow:first-child{flex-grow:2.5}
+  .card__pv>.pvrow{border-radius:14px;outline:1px solid color-mix(in srgb,var(--ink) 15%,transparent);outline-offset:-1px}
+  .card__pv>.pvrow:first-child{flex-grow:2.5;border-radius:18px}
   .card__pv>.pvrow:first-child:nth-last-child(4){flex-grow:2.2}
   .card__pv>.pvrow:first-child:nth-last-child(5){flex-grow:2}
-  .card__pv>.pvrow~.pvrow{border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
   /* Garder le résumé même sur les brèves les plus courtes. */
   @container (height >= 160px){
     .pvrow~.pvrow .pvrow__desc{-webkit-line-clamp:2}
@@ -2153,7 +2152,7 @@
      dans CACHE (sw.js), en gardant les deux numéros alignés. -->
 <script src="src/lib.js?v=335"></script>
 <script src="src/learn-core.js?v=281"></script>
-<script src="src/i18n.js?v=369"></script>
+<script src="src/i18n.js?v=371"></script>
 
 <script>
 /* Filet de sécurité : si les modules partagés manquent ou sont d'une autre
@@ -2455,7 +2454,7 @@ applyI18n();
    sélecteur additionnel, d'où retirer l'attribut plutôt que le poser à
    "flamme" dans applyAppTheme(). */
 const LS_APPTHEME="fluxswipe.apptheme.v1";
-const APP_THEMES=["flamme","bleu","sobre","noel"];
+const APP_THEMES=["flamme","bleu","sobre","sauge","noel"];
 /* Apparence : clair / sombre / « auto » (suit le système, défaut). Indépendante
    de l'habillage ci-dessus — chaque thème existe dans les deux schémas.
    Le sombre n'a pas d'attribut sur <html>, le clair pose data-scheme="light". */
@@ -4172,7 +4171,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="370";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="371";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
