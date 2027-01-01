@@ -4196,7 +4196,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="374";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="375";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -7962,7 +7962,19 @@ function pvRowHTML(it){
    chaque lot de sources qui répond. */
 /* altAnchor : lien de repli quand la carte lue vient d'être RETIRÉE du fil —
    seul cas où cela arrive, un changement de dose (voir applyMix). */
+// Regrouper les rendus successifs lors du chargement des sources.
+let widgetTimer;
+function syncWidget(){
+  if(!isNativeApp)return;
+  clearTimeout(widgetTimer);
+  widgetTimer=setTimeout(()=>{
+    const articles=items.filter(it=>it.title&&/^https?:\/\//i.test(it.link)).slice(0,30)
+      .map(({title,link,source,desc})=>({title,link,source,desc:String(desc||"").slice(0,500)}));
+    window.Capacitor.Plugins.InAppBrowser.syncWidget({articles}).catch(()=>{});
+  },600);
+}
 function render(forceTop,altAnchor){
+  syncWidget();
   scrollFix++;                                  // périme le filet d'un rendu précédent
   if(items.length)document.getElementById("empty").classList.add("hidden");   // ex. message « aucun article » d'une nature, désormais rempli
   voletSale=true;                               // `items` a bougé : voir majVolet()

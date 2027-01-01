@@ -1487,3 +1487,16 @@ GNU General Public License v3.0 (GPL-3.0) — voir [`LICENSE`](LICENSE).
 Les versions publiées avant ce changement (jusqu'au tag `v1.5.3` inclus) sont restées, et
 demeurent, sous licence MIT pour quiconque les a déjà obtenues : ce changement ne s'applique qu'au
 code publié à partir de maintenant.
+
+### Widget Android (Android 12 et versions suivantes)
+
+Ouvrir SwiperNews pour charger le fil, puis ajouter le widget SwiperNews depuis
+l’accueil. Dans Smart Launcher 6, le placer sur une page de widgets à gauche
+si cette disposition est disponible. La page spéciale de One UI reste gérée
+par Samsung.
+
+Balayer verticalement la pile de cartes pour changer d’article. Toucher une
+carte ouvre le lecteur intégré. Toucher l’en-tête ouvre l’application.
+Le widget conserve localement les 30 premiers articles du dernier fil affiché
+(source, titre et extrait). Pour renouveler la pile, actualiser le fil dans
+l’application. Le lanceur détermine les gestes disponibles.

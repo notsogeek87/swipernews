@@ -77,6 +77,10 @@
             android:name=".CardSummaryService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
+        <receiver android:name=".NewsWidget" android:label="SwiperNews" android:enabled="@bool/widget_enabled" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/news_widget" />
+        </receiver>
     </application>
 
     <!-- Permissions -->

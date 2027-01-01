@@ -57,6 +57,14 @@ import com.getcapacitor.annotation.PermissionCallback;
     @Permission(strings = { Manifest.permission.POST_NOTIFICATIONS }, alias = "notifications")
 })
 public class InAppBrowserPlugin extends Plugin {
+    @PluginMethod
+    public void syncWidget(PluginCall call) {
+        JSArray articles = call.getArray("articles");
+        if (android.os.Build.VERSION.SDK_INT >= 31 && articles != null) {
+            NewsWidget.save(getContext(), articles);
+        }
+        call.resolve();
+    }
 
     @PluginMethod
     public void open(PluginCall call) {
