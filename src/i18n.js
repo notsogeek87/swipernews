@@ -511,12 +511,12 @@
       "mix.level.5.label": "Wikipédia seul",
       "mix.level.5.desc": "Que des articles, sans tes flux.",
 
-      "cards.label": "🗂️ Articles par carte",
+      "cards.label": "🗂️ Articles par écran",
       "cards.desc.1": "Une carte, un article — le fonctionnement d'origine.",
-      "cards.desc.2": "Deux articles empilés à chaque balayage.",
-      "cards.desc.3": "Trois articles empilés à chaque balayage.",
-      "cards.desc.4": "Quatre articles empilés à chaque balayage.",
-      "cards.desc.5": "Cinq articles empilés à chaque balayage.",
+      "cards.desc.2": "1 article à la une et 1 brève.",
+      "cards.desc.3": "1 article à la une et 2 brèves.",
+      "cards.desc.4": "1 article à la une et 3 brèves.",
+      "cards.desc.5": "1 article à la une et 4 brèves.",
 
       "sheet.interests.title": "🎓 Centres d'intérêt",
       "sheet.interests.sub": "Les thèmes des articles Wikipédia glissés entre tes actus.",
@@ -1299,12 +1299,12 @@
       "mix.level.5.label": "Wikipedia only",
       "mix.level.5.desc": "Just articles, without your feeds.",
 
-      "cards.label": "🗂️ Articles per card",
+      "cards.label": "🗂️ Articles per screen",
       "cards.desc.1": "One card, one article — the original behaviour.",
-      "cards.desc.2": "Two articles stacked on each swipe.",
-      "cards.desc.3": "Three articles stacked on each swipe.",
-      "cards.desc.4": "Four articles stacked on each swipe.",
-      "cards.desc.5": "Five articles stacked on each swipe.",
+      "cards.desc.2": "1 lead story and 1 brief.",
+      "cards.desc.3": "1 lead story and 2 briefs.",
+      "cards.desc.4": "1 lead story and 3 briefs.",
+      "cards.desc.5": "1 lead story and 4 briefs.",
 
       "sheet.interests.title": "🎓 Interests",
       "sheet.interests.sub":

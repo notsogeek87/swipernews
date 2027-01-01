@@ -403,40 +403,15 @@
     flex:0 0 auto;color:var(--ash);opacity:.8}
   .card__paywall svg{width:16px;height:16px}
 
-  /* Carte à parts ÉGALES (réglage cardsPerSwipe>1, voir eqCardHTML/applyGroup
-     dans index.html) : chaque article du groupe reçoit une part rigoureusement
-     égale de la hauteur de la carte — demande explicite, après un premier
-     essai (un héros plein écran + des aperçus compacts en dessous) qui ne
-     partageait pas l'écran équitablement. Aucune carte héros ne porte plus
-     `.card__pv` : les deux formes ne coexistent jamais (voir eqCardHTML), donc
-     ce bloc peut dimensionner `.card__pv` pour occuper la carte ENTIÈRE sans
-     égard pour `.card__body` (qui n'existe pas ici).
-     flex:1 1 0 sur chaque .pvrow À L'INTÉRIEUR d'un conteneur qui remplit
-     toute la carte (flex:1 1 auto sur .card__pv) : c'est ce partage à égalité
-     qui donne à N articles N parts identiques, quel que soit leur contenu.
-     min-height:0 sur .pvrow est ce qui autorise un enfant flex à rétrécir
-     SOUS la hauteur de son propre contenu (le texte, notamment) : sans lui,
-     à 5 articles un titre un peu long ferait déborder sa ligne au lieu de se
-     laisser comprimer à l'exacte fraction 1/5 — ` .pvrow{overflow:hidden}`
-     est le filet qui tronque plutôt que de laisser dépasser. */
+  /* La une et les brèves se partagent la hauteur disponible après les insets. */
   .card--eq{overflow:hidden}
-  /* padding-top sur le CONTENEUR, pas sur la 1re .pvrow : réparti par flex:1 1 0,
-     il rogne une fraction ÉGALE sur CHAQUE ligne plutôt que de faire grandir la
-     première, donc « parts rigoureusement égales » (voir plus bas) reste vrai.
-     Il ne vaut QUE l'inset système (~24-47px) — jamais la hauteur de la barre du
-     haut (~130-150px, voir le commentaire de .pvrow juste en dessous, où cette
-     réserve-là a déjà été essayée et écartée) : sans lui, la 1re ligne se
-     dessinait SOUS la barre d'état du système (horloge, poinçon caméra),
-     recouvrement permanent et non lié à la barre du haut de l'app — celle-ci se
-     masque et reste réparable par son propre filet (armerRetraitBarre), la barre
-     d'état, elle, ne part jamais. */
   .card--eq .card__pv{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
     gap:clamp(4px,1vh,12px);padding-inline:clamp(6px,2.4vw,16px);
     padding-block-start:calc(max(env(safe-area-inset-top),var(--safe-area-inset-top,0px),var(--systop,0px),var(--systop-min,0px)) + 6px);
     padding-bottom:calc(6px + max(env(safe-area-inset-bottom),var(--sysbot,0px)));background:var(--bg)}
   /* .pvrow N'EST PAS un lien — seul .pvrow__title (voir plus bas) en est un.
      Deux essais précédents faisaient de la ligne ENTIÈRE (miniature comprise)
-     un <a> plein format : plus rien, nulle part sur une carte à parts égales,
+     un <a> plein format : plus rien, nulle part sur une carte multiarticle,
      ne restait alors pour le geste qui fait réapparaître la barre du haut
      ailleurs dans le fil (tap sur le fond d'une carte héros, voir la
      délégation de clic — `showTop()`, jamais atteint puisque CHAQUE tap
@@ -447,7 +422,7 @@
      sur .top (voir plus bas), rend la barre du haut traversable au clic.
      PAS de réserve de hauteur pour autant sur la 1re ligne : essayée un
      temps, elle dégageait bien la barre mais mangeait une part fixe (~130-
-     150px, inset compris) de CHAQUE carte à parts égales — proportionnellement
+     150px, inset compris) de CHAQUE carte multiarticle — proportionnellement
      énorme dès que les lignes sont déjà courtes (cardsPerSwipe élevé), rendu
      signalé comme un vrai gâchis d'espace. pointer-events (voir .top)
      suffit déjà à ce qu'aucun tap ne se perde ; ce qui reste, c'est que le
@@ -532,6 +507,34 @@
     .pvrow__actions{order:1}
     .pvrow__title{font-size:13px;flex:1}
   }
+  /* La une rétrécit à mesure que le nombre de brèves augmente. */
+  .card__pv>.pvrow{background:transparent;box-shadow:none;border-radius:0}
+  .card__pv>.pvrow:first-child{flex-grow:2.5}
+  .card__pv>.pvrow:first-child:nth-last-child(4){flex-grow:2.2}
+  .card__pv>.pvrow:first-child:nth-last-child(5){flex-grow:2}
+  .card__pv>.pvrow~.pvrow{border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+  .pvrow~.pvrow .pvrow__desc{display:none}
+  @container (height >= 82px){
+    .pvrow~.pvrow .pvrow__thumb{grid-row:1/3;width:min(24cqw,76cqh,120px)}
+    .pvrow~.pvrow .pvrow__head{grid-column:1}
+    .pvrow~.pvrow .pvrow__title{align-self:start;font:600 clamp(16px,5cqw,22px)/1.1 SourceSerif,Georgia,serif}
+    .pvrow~.pvrow .pvrow__body{row-gap:2px}
+  }
+  @container (height < 145px){
+    .pvrow~.pvrow .pvrow__title{-webkit-line-clamp:2;font-size:16px}
+  }
+  @container (height >= 230px){
+    .pvrow:first-child .pvrow__body{row-gap:4px}
+    .pvrow:first-child .pvrow__thumb{grid-column:1/-1;grid-row:1;width:100%;
+      height:min(50cqh,calc(100cqh - 174px));aspect-ratio:auto}
+    .pvrow:first-child .pvrow__title{font-size:23px;-webkit-line-clamp:3}
+    .pvrow:first-child .pvrow__desc{-webkit-line-clamp:2}
+  }
+  @container (height >= 230px) and (height < 300px){
+    .pvrow:first-child .pvrow__desc{display:none}
+    .pvrow:first-child .pvrow__thumb{height:calc(100cqh - 134px)}
+  }
+
 
   /* Rail UNIQUE en position:fixed, hors des cartes. Auparavant chaque carte
      portait son propre rail avec backdrop-filter:blur(12px) — l'un des effets
@@ -687,7 +690,7 @@
   /* Le calque de la barre elle-même (dégradé, marges entre boutons) laisse
      passer le clic à travers lui jusqu'à la carte en dessous — SEULS ses
      boutons (rechargement, menu, filtres) le captent. C'est la SEULE
-     protection pour la 1re ligne d'une carte à parts égales (voir le
+     protection pour la 1re ligne d'une carte multiarticle (voir le
      commentaire de .pvrow) : pas de réserve de hauteur en plus, qui gâchait
      trop d'espace sur des lignes déjà courtes. Une carte héros n'a jamais eu
      ce problème (son texte reste ancré en bas, jamais sous la barre), donc
@@ -2132,7 +2135,7 @@
      dans CACHE (sw.js), en gardant les deux numéros alignés. -->
 <script src="src/lib.js?v=335"></script>
 <script src="src/learn-core.js?v=281"></script>
-<script src="src/i18n.js?v=357"></script>
+<script src="src/i18n.js?v=369"></script>
 
 <script>
 /* Filet de sécurité : si les modules partagés manquent ou sont d'une autre
@@ -2615,11 +2618,7 @@ function persistMix(n){
    (resume, tête, vidéo…), donc c'est le défaut, et le chemin qui ne doit
    jamais bouger.
    Au-delà, `groupItems` (src/lib.js) découpe le fil déjà entrelacé en
-   groupes de N, et CHAQUE article du groupe reçoit une part ÉGALE de la
-   carte (flex:1 1 0, voir eqCardHTML/.card--eq) — demande explicite : les
-   deux formes essayées avant (héros plein écran + aperçus compacts en
-   dessous) ne partageaient pas l'écran équitablement. Aucune de ces deux
-   formes n'a de rail ni de sondes payant/sponsorisé/image manquante — voir
+   groupes de N, une comprise. La mise en avant reste visuelle, voir
    makeCardEl/applyGroup/pvRowHTML. cardsPerSwipe est lu par render() mais ne
    change rien d'autre à l'état du fil (aucun appel réseau, comme applyMix). */
 const LS_CARDSPERSWIPE="fluxswipe.cardspercard.v1";
@@ -3304,7 +3303,7 @@ function currentCardEl(){const i=currentIndex();return i<0?null:feedEl.children[
    article, ce qui casserait une comparaison par identité. */
 let pendingSeenItem=null;
 // Id DOM de la carte de `pendingSeenItem`, pour que markVisibleSeen sache si
-// c'est une carte à parts égales (cardGroups) et doive marquer tout le
+// c'est une carte multiarticle (cardGroups) et doive marquer tout le
 // groupe plutôt qu'un seul membre arbitraire — voir markVisibleSeen.
 let pendingSeenCardId=null;
 /* Instant d'arrivée sur cette carte. Sert au seul cas que la règle du swipe
@@ -3765,7 +3764,7 @@ function fileEcoute(){
     ecouteCartes.set(cle,its);
     const entree={key:cle,source:sansEmoji(its[0].source||""),title:sansEmoji(its[0].title||""),chunks};
     // Résumé IA (même réglage que le flash info) : seulement pour une carte qui porte UNE
-    // actu — pas Wikipédia (pas de page d'éditeur à résumer), pas une carte à parts égales.
+    // actu — pas Wikipédia (pas de page d'éditeur à résumer), pas une carte multiarticle.
     // Les morceaux de repli se recomposent « tête puis extrait » pour que la tête soit un
     // vrai préfixe, ce que ttsChunks seul ne garantit pas (il fusionne les phrases).
     const it0=its[0];
@@ -4155,7 +4154,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="368";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="369";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -7216,8 +7215,8 @@ let loadingMore=false;
 const cardReg=new Map();
 let cardSeq=0;
 /* Articles par carte > 1 (cardsPerSwipe) : id de carte -> le groupe ENTIER
-   d'articles qu'elle affiche à parts égales (voir eqCardHTML), présent
-   SEULEMENT pour une carte à parts égales — jamais pour une carte héros
+   d'articles qu'elle affiche multiarticle (voir eqCardHTML), présent
+   SEULEMENT pour une carte multiarticle — jamais pour une carte héros
    normale, où cardReg (« id -> UN article ») suffit déjà à tout (rail,
    sondes, vidéo…). C'est cette absence/présence qui distingue les deux
    formes de carte (voir updateRail, markVisibleSeen). Vide en permanence
@@ -7353,7 +7352,7 @@ function scrollToCard(i){
    nature de la carte, l'une par swipe, l'autre par lancement, ce que rien
    n'imposait de garder distinct — le swipe suffit aussi pour une vidéo, comme il
    suffit pour un article qu'on n'a pas cliqué. */
-/* `cardId` : id DOM de la carte quittée. Sur une carte à parts égales
+/* `cardId` : id DOM de la carte quittée. Sur une carte multiarticle
    (cardsPerSwipe>1, voir cardGroups/eqCardHTML), les N articles sont TOUS
    également visibles — aucun n'est plus « la » carte que les autres — donc
    quitter la carte les marque tous vus, pas seulement `it` (qui ne serait
@@ -7376,7 +7375,7 @@ function markOneSeen(it){
   }
 }
 /* Marquage « vu » IMMÉDIAT pour un article ouvert depuis une ligne d'une
-   carte à parts égales (cardsPerSwipe>1, voir pvRowHTML — jamais une vidéo,
+   carte multiarticle (cardsPerSwipe>1, voir pvRowHTML — jamais une vidéo,
    toujours exclue du regroupement par isSolo dans render()) :
    markVisibleSeen marquera de toute façon TOUT le groupe une fois la carte
    quittée (voir plus haut), mais seulement à ce moment-là — fermer l'app
@@ -7738,7 +7737,7 @@ function unobserveCard(card){
 /* Crée l'élément d'une carte et l'enregistre. `grp` : le groupe entier
    (1 à cardsPerSwipe articles, voir groupItems) que cette carte représente —
    un seul (le cas cardsPerSwipe===1, l'immense majorité) donne une carte
-   héros ordinaire ; plusieurs donnent une carte à parts égales, voir
+   héros ordinaire ; plusieurs donnent une carte multiarticle, voir
    applyGroup/eqCardHTML. */
 function makeCardEl(grp){
   const id=cardSeq++;
@@ -7750,7 +7749,7 @@ function makeCardEl(grp){
   return el;
 }
 /* Clé de contenu d'un groupe : sert à éviter de reconstruire les lignes
-   d'une carte à parts égales quand elles n'ont pas changé d'un rendu à
+   d'une carte multiarticle quand elles n'ont pas changé d'un rendu à
    l'autre (les vignettes sont de simples <img loading=lazy>, pas de sonde
    ni de fond posé par IntersectionObserver comme sur une carte héros — les
    réécrire pour rien les ferait clignoter, seul le navigateur amortissant
@@ -7782,7 +7781,7 @@ function applyGroup(el,grp){
   if(wasEq&&el.dataset.pvsig===sig)return;   // rien n'a changé : on ne touche à rien
   el.dataset.pvsig=sig;
   if(wasEq){
-    el.querySelector(".card__pv").innerHTML=grp.map(it=>pvRowHTML(it)).join("");
+    el.querySelector(".card__pv").innerHTML=groupRowsHTML(grp);
   }else{
     const fresh=parseCardEl(eqCardHTML(grp,id));
     swapCardContent(el,fresh);
@@ -7809,19 +7808,18 @@ function swapCardContent(el,fresh){
   for(const a of fresh.attributes)el.setAttribute(a.name,a.value);
   el.innerHTML=fresh.innerHTML;
 }
-/* Carte à parts ÉGALES (cardsPerSwipe>1) : demande explicite — les deux
-   articles (ou plus) du groupe se partagent la hauteur de la carte à égalité
-   (flex:1 1 0 sur chaque .pvrow, voir CSS .card--eq), aucun n'étant plus
-   « la » carte que les autres. Ni fond plein écran, ni rail, ni sondes
-   payant/sponsorisé/image manquante : ces trois-là supposent un article
-   PRINCIPAL, qui n'existe justement plus ici (voir updateRail/markVisibleSeen
-   pour le pendant côté état). */
+/* Seul le rendu change. Conserver les groupes pour la reprise et l'historique. */
+function groupRowsHTML(grp){
+  const i=grp.findIndex(it=>safeImg(it.img,location.href));
+  const rows=i>0?[grp[i],...grp.slice(0,i),...grp.slice(i+1)]:grp;
+  return rows.map(it=>pvRowHTML(it)).join("");
+}
 function eqCardHTML(grp,id){
   return `<article class="card card--eq" data-id="${id}">
-    <div class="card__pv">${grp.map(it=>pvRowHTML(it)).join("")}</div>
+    <div class="card__pv">${groupRowsHTML(grp)}</div>
   </article>`;
 }
-/* Ligne d'un article au sein d'une carte à parts égales (cardsPerSwipe>1) :
+/* Ligne d'un article au sein d'une carte multiarticle (cardsPerSwipe>1) :
    jamais une vidéo (isSolo l'exclut du regroupement dans render(), voir son
    commentaire — elle garde sa propre carte héros et sa lecture intégrée).
    Pas d'image de fond plein écran, pas de rail, pas de sondes payant/
@@ -7910,7 +7908,7 @@ function render(forceTop,altAnchor){
      entièrement de sa FORME (héros ou parts égales), voir applyGroup.
      Une vidéo (videoIdOf) est TOUJOURS seule dans son groupe (isSolo) : elle
      se lit SUR sa carte (voir startVideo, « UN lecteur au plus dans tout le
-     fil »), ce qu'une ligne de carte à parts égales ne peut pas offrir — sans
+     fil »), ce qu'une ligne de carte multiarticle ne peut pas offrir — sans
      cette exception, grouper une vidéo lui faisait perdre sa lecture intégrée
      et l'ouvrait comme un lien ordinaire, expérience différente du reste du
      fil pour rien de mieux en échange. groupItems retire d'ailleurs les
@@ -8451,7 +8449,7 @@ feedEl.addEventListener("click",e=>{
     if(card){startVideo(card);hideTop();e.preventDefault();}
     return;
   }
-  // Enregistrer/partager d'une ligne de carte à parts égales (cardsPerSwipe>1,
+  // Enregistrer/partager d'une ligne de carte multiarticle (cardsPerSwipe>1,
   // voir pvRowHTML) : le rail ne peut pas servir ici (updateRail le masque
   // exprès, voir son commentaire), donc chaque ligne porte sa propre paire
   // d'icônes. Retrouvé dans `items` par seenKey, comme data-hk dans
@@ -8502,7 +8500,7 @@ feedEl.addEventListener("click",e=>{
   const openLink=e.target.closest("a[data-open]");
   if(openLink&&openLink.href){
     const card=openLink.closest(".card");
-    // Titre d'une ligne de carte à parts égales (cardsPerSwipe>1, voir
+    // Titre d'une ligne de carte multiarticle (cardsPerSwipe>1, voir
     // pvRowHTML) : ni rail ni sondes, et « vu » se marque au tap plutôt qu'au
     // défilement — voir markPreviewOpened. C'est le SEUL élément cliquable de
     // sa ligne (la miniature est inerte, voir le commentaire CSS de .pvrow),
@@ -8543,7 +8541,7 @@ sumBtn.onclick=e=>{
     .catch(()=>toast(T("toast.summaryFail")));
 };
 function updateRail(it=currentItem()){
-  // Carte à parts égales (cardsPerSwipe>1, voir cardGroups) : aucun des N
+  // Carte multiarticle (cardsPerSwipe>1, voir cardGroups) : aucun des N
   // articles n'est PLUS « celui-ci » que les autres, donc rien de cohérent
   // sur quoi faire agir enregistrer/partager — masqué comme sur la carte de
   // fin, plutôt que d'agir en douce sur un membre arbitraire du groupe.
@@ -9667,7 +9665,7 @@ function snapshotFeed(){
     html:feedEl.innerHTML,scrollTop:feedEl.scrollTop,
     // `groups` accompagne `reg` pour la MÊME raison : le HTML mémorisé porte
     // des data-id, et les deux registres disent ce qu'ils désignent. Sans lui,
-    // un fil restauré perdait la trace de ses cartes à parts égales (rail
+    // un fil restauré perdait la trace de ses cartes multiarticle (rail
     // réaffiché à tort, marquage « vu » réduit à un seul membre du groupe).
     // `cards` joue pour la granularité le rôle que `mix` joue pour la dose :
     // voir restoreFeed.
