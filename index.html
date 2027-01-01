@@ -2640,7 +2640,8 @@ function persistMix(n){
    change rien d'autre à l'état du fil (aucun appel réseau, comme applyMix). */
 const LS_CARDSPERSWIPE="fluxswipe.cardspercard.v1";
 const CARDS_PER_SWIPE_DEFAULT=1;
-const clampCardsPerSwipe=n=>(Number.isInteger(n)&&n>=1&&n<=5)?n:CARDS_PER_SWIPE_DEFAULT;
+const MAX_PAR_CARTE=5;
+const clampCardsPerSwipe=n=>(Number.isInteger(n)&&n>=1&&n<=MAX_PAR_CARTE)?n:CARDS_PER_SWIPE_DEFAULT;
 let cardsPerSwipe=(()=>{try{return clampCardsPerSwipe(parseInt(localStorage.getItem(LS_CARDSPERSWIPE),10));}catch(e){return CARDS_PER_SWIPE_DEFAULT;}})();
 /* Mots masqués (voir mutedMatcher, src/lib.js) : tout article — actu OU
    Wikipédia — dont le titre, le résumé ou les catégories contiennent un de ces
@@ -4171,7 +4172,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="372";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="373";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -6152,7 +6153,7 @@ const usableItem=it=>!!it&&typeof it==="object"&&typeof it.title==="string"&&!!i
 function cacheEntry(key){try{const e=(JSON.parse(localStorage.getItem(LS_CACHE)||"{}"))[key];
   if(!e||!Array.isArray(e.items))return null;
   const items=e.items.filter(usableItem);
-  if(items.length>=3)return {t:e.t,items};                  // ignore un cache minuscule
+  if(items.length>=3)return {t:e.t,items,ancienLot:!e.filComplet&&items.length<=2*MAX_PAR_CARTE};                  // ignore un cache minuscule
   }catch(e){warn("cache read",e);}return null;}
 /* Fils gardés sur disque. La clé de cache est COMBINATOIRE (langue × sélection
    de sources × thème × filtre sponsorisé, voir feedKey) : sans éviction, chaque
@@ -6168,7 +6169,7 @@ const CACHE_KEYS_MAX=5;
 function cacheSave(key){try{const full=feedComplet();
   if(!full.length||(nature==="tout"&&full.length<3))return; // on ne met pas en cache un lot trop maigre
   const all=JSON.parse(localStorage.getItem(LS_CACHE)||"{}");
-  all[key]={t:Date.now(),items:full.slice(0,CONFIG.CACHE_ITEMS)};
+  all[key]={t:Date.now(),filComplet:true,items:full.slice(0,CONFIG.CACHE_ITEMS)};
   const keys=Object.keys(all);
   if(keys.length>CACHE_KEYS_MAX){
     keys.sort((a,b)=>((all[b]&&all[b].t)||0)-((all[a]&&all[a].t)||0))
@@ -6262,8 +6263,9 @@ async function loadFeeds(force){
   // simple rafraîchissement du fil courant : il ne contient que CACHE_ITEMS
   // articles et tronquerait un fil plus complet, faisant disparaître la carte
   // en cours de lecture.
-  let cached=sameFeed?null:cacheLoad(key);
-  let cacheAge=cached?Date.now()-cacheTime(key):0;
+  const entree=sameFeed?null:cacheEntry(key);
+  let cached=entree?.items||null;
+  let cacheAge=cached?Date.now()-(entree.t||0):0;
   // Âge du fil déjà EN MÉMOIRE (app jamais tuée, seulement mise en
   // arrière-plan — le cas ordinaire d'une réouverture) : même notion que
   // `cacheAge`, pour la même décision juste en dessous.
@@ -6315,7 +6317,9 @@ async function loadFeeds(force){
      un fil rafraîchi est donc réellement neuf, pas un nouveau tirage au hasard
      dans ce qu'on vient de lire. */
   const age=cached?cacheAge:sameFeedAge;
-  const perime=!!force||!(cached||sameFeed)||age>=AUTO_RELOAD_MS;
+  // Les petits caches de la v372 restent visibles hors ligne, mais doivent être renouvelés.
+  const ancienLot=cached&&entree.ancienLot;
+  const perime=!!ancienLot||!!force||!(cached||sameFeed)||age>=AUTO_RELOAD_MS;
   /* Reprise de lecture : elle ne vaut QUE dans la fenêtre de fraîcheur.
      Rouvrir l'app avant AUTO_RELOAD_MS ne déclenche aucun appel réseau, le fil
      est exactement celui qu'on a quitté, et on y revient à sa place. Au-delà,
@@ -6621,7 +6625,8 @@ async function loadLearnPart(my,key,perime,attempt=0,frais=false,renouv=perime){
    préservée : render() se réancre sur l'article affiché. */
 const AUTO_RELOAD_MS=30*60*1000;
 let lastNewsLoad=cacheTime(feedKey());   // repris du cache : survit à la fermeture de l'app
-async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0){
+let suiteRSSDemandee=false;
+async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0,suiteRSS=false){
   // Dose « Wikipédia seul » : aucun flux n'est interrogé. Le fil ne contient
   // aucune actu, aller les chercher serait du réseau pour rien.
   if(!mixLevel().news){newsSettled=true;return;}
@@ -6678,7 +6683,7 @@ async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0){
      elle qui remonterait en tête, sur un fil dont les actus sont encore celles
      du cache (voir teteAPrendre). Toutes les sorties au-dessus rendent la main
      sans réserver : Wikipédia garde alors le jeton pour lui, à juste titre. */
-  teteReservee=my;
+  if(!suiteRSS){teteReservee=my;suiteRSSDemandee=false;}
 
   /* Beaucoup de sources (un OPML importé peut en compter des centaines) : on
      n'en interroge qu'un lot par chargement, en tournant d'un chargement à
@@ -6817,6 +6822,16 @@ async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0){
     // papier). Avant la mise en files, donc avant le plafond MAX_NEWS — sinon
     // les doublons mangeraient des places à des articles distincts.
     all=dedupNews(all);
+    if(suiteRSS){
+      // Ne jamais remplacer la page en cours ni dupliquer les liens déjà reçus.
+      const connus=new Set(newsItems.concat(items).map(newsKey));
+      const nouveaux=all.filter(it=>!connus.has(newsKey(it))&&natureOk(it)&&!estMasque(it)&&
+        (!hideSeen||!newsSeen(it)||Date.now()-newsSeenAt(it)>=CONFIG.NEWS_SEEN_COOLDOWN_MS));
+      nouveaux.sort((a,b)=>itemTime(b)-itemTime(a));
+      newsItems.push(...nouveaux.slice(0,Math.max(0,CONFIG.MAX_ITEMS-newsItems.length)));
+      remix(true);
+      return;
+    }
     /* DEUX groupes, jamais un tour de rôle unique entre toutes les sources :
        articles (RSS) d'un côté, vidéos (YouTube) de l'autre. Chaque groupe est
        d'abord réparti équitablement ENTRE SES PROPRES sources (tourDeRoleSources,
@@ -6841,13 +6856,13 @@ async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0){
     // Le délai de relecture peut ne laisser que deux nouveautés sur une
     // seule carte. Attendre la dernière réponse avant de compléter le fil.
     // Les nouveautés restent devant, puis les lectures les plus anciennes.
-    if(cloture&&hideSeen&&items.length<=Math.max(2,cardsPerSwipe)&&newsItems.length<CONFIG.MAX_NEWS){
+    if(cloture&&hideSeen&&items.length<=MAX_PAR_CARTE&&newsItems.length<CONFIG.MAX_NEWS){
       const presents=new Set([...newsItems,...items].map(seenKey));
       const suite=all.filter(it=>natureOk(it)&&!estMasque(it)&&newsSeen(it)&&!presents.has(seenKey(it)))
         .sort((a,b)=>newsSeenAt(a)-newsSeenAt(b)||itemTime(b)-itemTime(a));
-      const manque=Math.max(4,2*cardsPerSwipe)-items.length;
+      // La réserve ne dépend jamais du nombre d’articles par écran.
       if(suite.length){
-        newsItems.push(...suite.slice(0,Math.min(manque,CONFIG.MAX_NEWS-newsItems.length)));
+        newsItems.push(...suite.slice(0,CONFIG.MAX_NEWS-newsItems.length));
         remix(!top);
       }
     }
@@ -7048,9 +7063,9 @@ async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0){
           // endroit où l'on tient à la fois le flux et sa réponse.
           adopteNomDeSource(f,res[0].source);
           // Plafond par source : on garde ses articles les plus récents.
-          const own=res.slice().sort((a,b)=>itemTime(b)-itemTime(a)).slice(0,perFeed);
+          const own=res.slice().sort((a,b)=>itemTime(b)-itemTime(a)).slice(0,suiteRSS?CONFIG.MAX_ITEMS:perFeed);
           collected.set(f.url,own.map(markKind("news")));
-          scheduleRender();      // groupé : voir RENDER_COALESCE_MS
+          if(!suiteRSS)scheduleRender();      // groupé : voir RENDER_COALESCE_MS
         }
         /* Rien à montrer. C'est une panne pour une source ordinaire — mais pas
            pour une chaîne servie en Shorts seuls, qui peut n'en publier aucun :
@@ -7122,7 +7137,8 @@ async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0){
     // l'utilisateur, et éteindre la barre ici annoncerait la fin avant que la
     // moindre carte n'ait bougé. Sans repeinture (rien de collecté), plus rien
     // ne viendra : on le rend tout de suite.
-    if(collected.size)flushRender();   // état final exact, sans attendre la fenêtre
+    if(collected.size&&suiteRSS)paint(false,true);
+    else if(collected.size)flushRender();   // état final exact, sans attendre la fenêtre
     else rendreJeton();
     if(!collected.size){
       // On ne vide JAMAIS un fil déjà affiché parce qu'un rafraîchissement a
@@ -7160,7 +7176,7 @@ async function loadNewsPart(my,key,perime,cached,sameFeed,attempt=0){
   // automatiques doivent respecter ce chargement plutôt que le relancer (voir
   // refreshIfStale). Levé dans finish(), une fois l'affaire close.
   newsLoadingSeq=my;
-  armerEcheance();
+  if(!suiteRSS)armerEcheance();
   pump();
 }
 
@@ -7769,13 +7785,18 @@ function unobserveCard(card){
    un seul (le cas cardsPerSwipe===1, l'immense majorité) donne une carte
    héros ordinaire ; plusieurs donnent une carte multiarticle, voir
    applyGroup/eqCardHTML. */
+// Le dernier groupe incomplet garde le même rendu. Seules les vidéos restent seules.
+function carteGroupee(grp){
+  return cardsPerSwipe>1&&(grp.length>1||!videoIdOf(grp[0]));
+}
 function makeCardEl(grp){
   const id=cardSeq++;
   cardReg.set(id,grp[0]);
   const tpl=document.createElement("template");
-  tpl.innerHTML=grp.length>1?eqCardHTML(grp,id):cardHTML(grp[0],id);
+  const groupee=carteGroupee(grp);
+  tpl.innerHTML=groupee?eqCardHTML(grp,id):cardHTML(grp[0],id);
   const el=tpl.content.firstElementChild;
-  if(grp.length>1){cardGroups.set(id,grp);el.dataset.pvsig=pvSig(grp);}
+  if(groupee){cardGroups.set(id,grp);el.dataset.pvsig=pvSig(grp);}
   return el;
 }
 /* Clé de contenu d'un groupe : sert à éviter de reconstruire les lignes
@@ -7797,7 +7818,7 @@ const pvSig=grp=>grp.map(it=>it.link||"").join("|");
 function applyGroup(el,grp){
   const id=+el.dataset.id;
   const wasEq=cardGroups.has(id);
-  if(grp.length<=1){
+  if(!carteGroupee(grp)){
     if(wasEq){
       cardGroups.delete(id);
       delete el.dataset.pvsig;
@@ -9010,6 +9031,26 @@ function learnCardsAhead(depuis){
 let learnMoreVide=0;
 const LEARN_MORE_VIDE_MAX=3;
 let scrollTick=false;
+// Une seule relance par chargement, y compris si aucun article ne s'ajoute.
+function demanderSuiteRSS(){
+  if(mixLevel().learn||!newsSettled||suiteRSSDemandee||!items.length||
+     newsItems.length>=CONFIG.MAX_ITEMS||feedKeyShown!==feedKey())return;
+  if(!feeds.some(f=>f.on&&(!newsSrc.length||newsSrc.includes(f.url))))return;
+  suiteRSSDemandee=true;
+  loadNewsPart(loadSeq,feedKeyShown,true,null,true,0,true);
+}
+// Avec une seule carte, un balayage vers le haut ne produit aucun scroll.
+let departSuiteRSS=null;
+feedEl.addEventListener("touchstart",e=>{
+  departSuiteRSS=e.touches.length===1&&feedEl.children.length===1?e.touches[0]:null;
+},{passive:true});
+feedEl.addEventListener("touchend",e=>{
+  const debut=departSuiteRSS,fin=e.changedTouches[0];
+  departSuiteRSS=null;
+  if(!debut||!fin||feedEl.children.length!==1)return;
+  const dy=debut.clientY-fin.clientY;
+  if(dy>50&&dy>Math.abs(debut.clientX-fin.clientX))demanderSuiteRSS();
+},{passive:true});
 function onScrollFrame(){
   scrollTick=false;
   const top=feedEl.scrollTop,h=viewH();
@@ -9046,8 +9087,12 @@ function onScrollFrame(){
   // lecture de géométrie — le calculer à chaque frame, y compris pendant qu'un
   // lot est déjà en route, ne servait qu'à forcer un reflow de plus juste après
   // les écritures de style d'updateRail().
-  if(loadingMore||!items.length||!mixLevel().learn)return;   // Aucun appoint Wikipédia en actus seules.
+  if(loadingMore||!items.length)return;
   const nearEnd=top+h*3>=feedEl.scrollHeight;
+  if(!mixLevel().learn){
+    if(top>h/2&&top+h*1.5>=feedEl.scrollHeight)demanderSuiteRSS();
+    return;
+  }
   const lowOnLearn=learnMoreVide<LEARN_MORE_VIDE_MAX&&learnCardsAhead(itemIndexOfCard(idx))<10;
   if(nearEnd||lowOnLearn)loadMore();
 }

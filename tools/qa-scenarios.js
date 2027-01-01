@@ -197,10 +197,12 @@ ${Array.from({ length: 8 }, (_, i) => {
 const scenarios = {
   async filcourt() {
     // Douze actus dont dix lues récemment, aucune dose de Wikipédia.
+    let suite = false;
     const { browser, page, errors } = await boot({
+      rssFor: () => (suite ? RSS_NEUF : RSS_OK),
       storage: {
         ...READY,
-        "fluxswipe.cardspercard.v1": "3",
+        "fluxswipe.cardspercard.v1": "1",
         "fluxswipe.mix.v1": "0",
         "fluxswipe.seennews.v1": JSON.stringify(
           Array.from({ length: 10 }, (_, i) => ["ex.test/a" + (i + 2), Date.now()])
@@ -215,7 +217,17 @@ const scenarios = {
         "Actu 0",
         "Actu 1",
       ]);
-      for (const n of [3, 1]) {
+      assert.equal(await page.evaluate(() => items.length), 12);
+      // Rejouer le cache tronqué de la version 372.
+      await page.evaluate(() => {
+        const e = { t: Date.now(), items: items.slice(0, 4) };
+        localStorage.setItem(LS_CACHE, JSON.stringify({ [feedKey()]: e }));
+      });
+      await page.reload();
+      await page.waitForFunction(() => newsSettled && items.length === 12, null, {
+        timeout: 5000,
+      });
+      for (const n of [3, 1, 5, 3]) {
         await page.evaluate((n) => setCardsPerSwipe(n), n);
         await page.waitForTimeout(250);
         await page.evaluate(() => {
@@ -228,6 +240,36 @@ const scenarios = {
         );
         assert.equal(await page.evaluate(() => learnItems.length), 0);
       }
+      assert.deepEqual(
+        await page.evaluate(() => [...feedEl.children].map((c) => cardItems(c).length)),
+        [3, 3, 3, 3]
+      );
+      suite = true;
+      await page.evaluate(() => {
+        feedEl.scrollTop = feedEl.scrollHeight;
+      });
+      await page.waitForFunction(() => items.length === 18, null, { timeout: 5000 });
+      assert.equal(await page.evaluate(() => new Set(items.map(newsKey)).size), 18);
+      assert.equal(await page.evaluate(() => feedEl.scrollTop / feedEl.clientHeight), 3);
+      assert.equal(await page.evaluate(() => learnItems.length), 0);
+      await page.evaluate(() => loadFeeds(true));
+      await page.waitForFunction(() => newsSettled && items.length === 6, null, {
+        timeout: 5000,
+      });
+      assert.equal(
+        await page.evaluate(() => items.every((it) => it.title.startsWith("Neuf"))),
+        true
+      );
+      await page.evaluate(() => {
+        items = items.slice(0, 4);
+        render(true);
+      });
+      assert.deepEqual(
+        await page.evaluate(() =>
+          [...feedEl.children].map((c) => c.querySelectorAll(".pvrow").length)
+        ),
+        [3, 1]
+      );
       assert.deepEqual(
         errors.filter((e) => e.startsWith("PAGEERROR")),
         []
