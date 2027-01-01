@@ -491,7 +491,7 @@
       "apptheme.opt.bleu": "Bleuté",
       "apptheme.opt.sobre": "Sobre",
       "apptheme.desc.sauge":
-        "Vert sauge et bordeaux en clair, vert forêt et rose en sombre.",
+        "Vert sauge et bordeaux. Apparence claire par défaut, réglable séparément.",
       "apptheme.opt.sauge": "Sauge",
       "apptheme.opt.noel": "Noël",
 
@@ -1282,7 +1282,7 @@
       "apptheme.opt.bleu": "Blue",
       "apptheme.opt.sobre": "Plain",
       "apptheme.desc.sauge":
-        "Sage and burgundy in light mode, forest green and pink in dark mode.",
+        "Sage and burgundy. Defaults to light mode with its own appearance setting.",
       "apptheme.opt.sauge": "Sage",
       "apptheme.opt.noel": "Christmas",
 

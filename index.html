@@ -106,7 +106,7 @@
     --redline-rgb:67,69,77;--blush-rgb:195,204,214;--bg-rgb:21,22,26;
     --shadow-ember:inset 0 0 20px rgba(51,53,60,.6);
   }
-  :root:is([data-apptheme="noel"],[data-apptheme="sauge"]){
+  :root[data-apptheme="noel"]{
     --bg:#0b2018;--surface:#133126;--molten:#20503d;--redline:#44765d;
     --flare:#ff9c9f;--blush:#f4d399;--ink:#fff9ec;--ash:#bacec0;
     --redline-rgb:68,118,93;--blush-rgb:244,211,153;--bg-rgb:11,32,24;
@@ -138,7 +138,7 @@
     --redline-rgb:191,195,203;--blush-rgb:47,58,71;--bg-rgb:244,245,247;
     --shadow-ember:inset 0 0 20px rgba(211,214,220,.8);
   }
-  :root[data-scheme="light"]:is([data-apptheme="noel"],[data-apptheme="sauge"]){
+  :root[data-scheme="light"][data-apptheme="noel"]{
     --bg:#f6f8ee;--surface:#e5eedf;--molten:#c9deca;--redline:#a1bca5;
     --flare:#97253b;--blush:#745017;--ink:#16271d;--ash:#435d4e;
     --redline-rgb:161,188,165;--blush-rgb:116,80,23;--bg-rgb:246,248,238;
@@ -176,13 +176,29 @@
     --redline-rgb:67,69,77;--blush-rgb:195,204,214;--bg-rgb:21,22,26;
     --shadow-ember:inset 0 0 20px rgba(51,53,60,.6);
   }
-  :root[data-scheme="light"]:is([data-apptheme="noel"],[data-apptheme="sauge"]) .card--img,
-  :root[data-scheme="light"]:is([data-apptheme="noel"],[data-apptheme="sauge"]) .top,
-  :root[data-scheme="light"]:is([data-apptheme="noel"],[data-apptheme="sauge"]) .rail{
+  :root[data-scheme="light"][data-apptheme="noel"] .card--img,
+  :root[data-scheme="light"][data-apptheme="noel"] .top,
+  :root[data-scheme="light"][data-apptheme="noel"] .rail{
     --bg:#0b2018;--surface:#133126;--molten:#20503d;--redline:#44765d;
     --flare:#ff9c9f;--blush:#f4d399;--ink:#fff9ec;--ash:#bacec0;
     --redline-rgb:68,118,93;--blush-rgb:244,211,153;--bg-rgb:11,32,24;
     --shadow-ember:inset 0 0 20px rgba(32,80,61,.7);
+  }
+  /* Sauge conserve un fond sombre derrière les commandes sur photo. */
+  :root[data-apptheme="sauge"],
+  :root[data-scheme="light"][data-apptheme="sauge"] .card--img,
+  :root[data-scheme="light"][data-apptheme="sauge"] .top,
+  :root[data-scheme="light"][data-apptheme="sauge"] .rail{
+    --bg:#171c1a;--surface:#29322e;--molten:#394b42;--redline:#62796b;
+    --flare:#b5dbb6;--blush:#d4e5cb;--ink:#f4f6ef;--ash:#bac8c0;
+    --redline-rgb:98,121,107;--blush-rgb:212,229,203;--bg-rgb:23,28,26;
+    --shadow-ember:inset 0 0 20px rgba(57,75,66,.7);
+  }
+  :root[data-scheme="light"][data-apptheme="sauge"]{
+    --bg:#f6f8ee;--surface:#dce8df;--molten:#c6d9cd;--redline:#92ae9c;
+    --flare:#97253b;--blush:#355e4b;--ink:#1b3027;--ash:#41584d;
+    --redline-rgb:146,174,156;--blush-rgb:53,94,75;--bg-rgb:246,248,238;
+    --shadow-ember:inset 0 0 20px rgba(198,217,205,.8);
   }
   /* Ce qui reste codé en dur et ne suit pas les variables. Le rail flotte sur
      des photos ET sur des cartes claires : un verre sombre lui donne un support
@@ -2152,7 +2168,7 @@
      dans CACHE (sw.js), en gardant les deux numéros alignés. -->
 <script src="src/lib.js?v=335"></script>
 <script src="src/learn-core.js?v=281"></script>
-<script src="src/i18n.js?v=371"></script>
+<script src="src/i18n.js?v=374"></script>
 
 <script>
 /* Filet de sécurité : si les modules partagés manquent ou sont d'une autre
@@ -2460,10 +2476,18 @@ const APP_THEMES=["flamme","bleu","sobre","sauge","noel"];
    Le sombre n'a pas d'attribut sur <html>, le clair pose data-scheme="light". */
 const LS_APPSCHEME="fluxswipe.appscheme.v1";
 const APP_SCHEMES=["auto","light","dark"];
-let appScheme=(()=>{try{const v=localStorage.getItem(LS_APPSCHEME);return APP_SCHEMES.includes(v)?v:APP_SCHEMES[0];}catch(e){return APP_SCHEMES[0];}})();
+// Sauge démarre en clair sans modifier l'apparence des autres thèmes.
+const LS_SAUGE_SCHEME="fluxswipe.sauge.scheme.v1";
+function lireApparence(cle,defaut){
+  try{const v=localStorage.getItem(cle);return APP_SCHEMES.includes(v)?v:defaut;}
+  catch(e){return defaut;}
+}
+let apparenceGenerale=lireApparence(LS_APPSCHEME,"auto");
+let apparenceSauge=lireApparence(LS_SAUGE_SCHEME,"light");
 const mqClair=window.matchMedia?matchMedia("(prefers-color-scheme: light)"):null;
 function schemeIsLight(){return appScheme==="light"||(appScheme==="auto"&&!!mqClair&&mqClair.matches);}
 let appTheme=(()=>{try{const v=localStorage.getItem(LS_APPTHEME);return APP_THEMES.includes(v)?v:APP_THEMES[0];}catch(e){return APP_THEMES[0];}})();
+let appScheme=appTheme==="sauge"?apparenceSauge:apparenceGenerale;
 /* Le <meta name="theme-color"> (couleur de la barre d'état/l'UI du
    navigateur) est lu depuis --bg calculé plutôt que dupliqué en dur ici : la
    couleur exacte de chaque thème ne vit qu'à un seul endroit, le <style>. */
@@ -4172,7 +4196,7 @@ function dbgImage(){
   probe.src=url;
 }
 // Diagnostic optionnel : ouvrir l'app avec ?debug=1 pour afficher l'état de la reprise
-const APP_VERSION="373";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
+const APP_VERSION="374";   // doit correspondre au ?v= des <script> et à CACHE (sw.js)
 /* Nouveautés (changelogSheet) : une entrée par mise à jour qui vaut la peine
    d'être annoncée — PAS une par bump d'APP_VERSION, la plupart ne changent
    rien de visible (correctifs, robustesse). `v` porte l'APP_VERSION à
@@ -9454,15 +9478,19 @@ function setAppTheme(v){
   const next=APP_THEMES.includes(v)?v:APP_THEMES[0];
   if(next===appTheme)return;
   appTheme=next;
+  appScheme=appTheme==="sauge"?apparenceSauge:apparenceGenerale;
   try{localStorage.setItem(LS_APPTHEME,appTheme);}catch(e){warn("save apptheme",e);}
   applyAppTheme();
-  renderThemePref();
+  renderThemePref();renderSchemePref();
 }
 function setAppScheme(v){
   const next=APP_SCHEMES.includes(v)?v:APP_SCHEMES[0];
   if(next===appScheme)return;
   appScheme=next;
-  try{localStorage.setItem(LS_APPSCHEME,appScheme);}catch(e){warn("save appscheme",e);}
+  const sauge=appTheme==="sauge";
+  if(sauge)apparenceSauge=next;
+  else apparenceGenerale=next;
+  try{localStorage.setItem(sauge?LS_SAUGE_SCHEME:LS_APPSCHEME,appScheme);}catch(e){warn("save appscheme",e);}
   applyAppTheme();
   renderSchemePref();
 }
@@ -11583,7 +11611,8 @@ function settingsSnapshot(){
     app:"swipernews",type:"settings",version:1,
     lang:LANG,
     appTheme,
-    appScheme,
+    appScheme:apparenceGenerale,
+    saugeScheme:apparenceSauge,
     mix:mixScore,
     cardsPerSwipe,
     natureTabs,
@@ -11714,6 +11743,7 @@ function applySettingsImport(obj){
   if(typeof obj.appTheme==="string"&&APP_THEMES.includes(obj.appTheme)){
     localStorage.setItem(LS_APPTHEME,obj.appTheme);n++;
   }
+  if(APP_SCHEMES.includes(obj.saugeScheme)){localStorage.setItem(LS_SAUGE_SCHEME,obj.saugeScheme);n++;}
   if(typeof obj.appScheme==="string"&&APP_SCHEMES.includes(obj.appScheme)){
     localStorage.setItem(LS_APPSCHEME,obj.appScheme);n++;
   }
